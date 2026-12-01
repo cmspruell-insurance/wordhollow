@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Word Hollow — outscore the Keeper, one word at a time</title>
+<meta name="description" content="A Scrabble-style word duel in the Hollow: build words on the big board, outscore the Hollow Keeper turn by turn, and bank Wonder that never resets. Free to play.">
+<link rel="icon" href="data:,🔤">
+<meta property="og:title" content="Word Hollow — outscore the Keeper, one word at a time">
+<meta property="og:description" content="A turn-based word duel on a big, readable board. Place your tiles, cross the Keeper's words, and bank Wonder that never resets.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://wordhollow.goldtouchstudio.com/">
+<meta name="twitter:card" content="summary">
+<style>
+  :root{
+    --bg:#f7ead9; --ink:#3d2b1f; --muted:#7d5f49; --accent:#d9941e; --on-accent:#ffffff;
+    --panel:#fff8ec; --cell:#e8d3ae; --ok:#3f9e4d; --teal:#2a9d8f; --glow:0;
+    --paper-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);line-height:1.5;min-height:100vh;
+    background-image:var(--paper-noise), linear-gradient(180deg, hsl(38 85% calc(88% + var(--glow)*6%)) 0%, hsl(42 90% calc(80% + var(--glow)*10%)) 100%);
+    background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
+    overscroll-behavior:none;touch-action:manipulation;
+  }
+  body::after{ content:''; position:fixed; inset:0; pointer-events:none; z-index:0; background:radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(93,64,32,.16)); }
+  body.mode-deep{ background-image:var(--paper-noise), linear-gradient(180deg,#cfd8bd 0%,#a9bd93 100%); }
+  body.mode-night{ background-image:var(--paper-noise), linear-gradient(180deg,#3c3a5e 0%,#232038 100%); color:#f0e9d8; }
+  body.mode-night .logo, body.mode-night #goalLine, body.mode-night .circle-label, body.mode-night #msg, body.mode-night #keeperLine, body.mode-night #previewLine{ color:#f0e9d8; }
+  .wrap{max-width:560px;margin:0 auto;padding:0 10px 8px;position:relative;z-index:1;}
+  header{padding:calc(14px + env(safe-area-inset-top)) 0 2px;text-align:center;}
+  .logo{font-size:30px;font-weight:800;letter-spacing:-0.5px;}
+  .logo span{color:var(--accent);}
+  .pitch{text-align:center;font-size:15px;color:var(--muted);max-width:480px;margin:8px auto 4px;}
+  body.mode-night .pitch{color:#cbbf9f;}
+  footer{text-align:center;font-size:13.5px;color:var(--muted);padding:14px 8px 20px;line-height:1.6;}
+  footer a{color:inherit;font-weight:700;}
+  body.mode-night footer{color:#cbbf9f;}
+  .topbar{position:relative;}
+  .hud{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px;}
+  .hud .stat{
+    background-image:var(--paper-noise), linear-gradient(170deg,#fffaf0,#fdf1da); background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    border:1px solid rgba(125,95,73,.22); border-radius:12px; padding:4px 12px; min-width:76px; text-align:center;
+    box-shadow:0 3px 10px rgba(61,43,31,.15);
+  }
+  .hud .stat small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;}
+  .hud .stat span{font-size:19px;font-weight:800;line-height:1.15;}
+  .hud .stat.lead{outline:2px solid var(--accent);}
+  .stage{position:relative;}
+  #goalLine{text-align:center;font-weight:700;font-size:16.5px;margin:8px 4px 2px;}
+  #stoneCircle{display:flex;gap:7px;justify-content:center;margin:8px 0 0;}
+  .stone{width:22px;height:22px;border-radius:50%;
+    background-image:var(--paper-noise), radial-gradient(circle at 35% 32%, #e6d3ab, #c9b18c 65%, #b39a72);
+    background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    border:1px solid rgba(93,64,32,.35); box-shadow:inset 0 -2px 4px rgba(93,64,32,.3);}
+  .stone.lit{ background-image:var(--paper-noise), radial-gradient(circle at 35% 35%, #ffe98a, #f4b942 70%); border-color:#b97f16; box-shadow:0 0 12px 3px rgba(244,185,66,.65); }
+  .circle-label{text-align:center;font-size:12.5px;color:var(--muted);margin:3px 0 6px;}
+  body.mode-night .circle-label{color:#cbbf9f;}
+  /* ---------- the board ---------- */
+  #boardWrap{width:100%;margin:4px auto 0;padding:7px;border-radius:16px;
+    background-image:var(--paper-noise), linear-gradient(165deg,#8a684a,#755539);
+    background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    box-shadow:0 12px 30px rgba(61,43,31,.35), inset 0 1px 0 rgba(255,240,214,.35);}
+  body.mode-night #boardWrap{ background-image:var(--paper-noise), linear-gradient(165deg,#4a4266,#332c4c); }
+  #board{display:grid;grid-template-columns:repeat(11,1fr);gap:2px;container-type:inline-size;}
+  .cell{position:relative;aspect-ratio:1;border-radius:5px;background:#efe0c0;overflow:hidden;
+    box-shadow:inset 0 2px 4px rgba(93,64,32,.25);cursor:pointer;}
+  .cell .pl{position:absolute;left:3px;top:1px;font-size:2.5cqw;font-weight:800;letter-spacing:.02em;color:rgba(61,43,31,.62);pointer-events:none;}
+  .cell.p-dl{background:#cfdff0;} .cell.p-tl{background:#9dbfdd;}
+  .cell.p-dw{background:#f4cfc0;} .cell.p-tw{background:#dd8a6e;}
+  .cell.p-star{background:#f7d98c;}
+  .cell .tileface{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:5px;
+    background-image:var(--paper-noise), repeating-linear-gradient(93deg, rgba(61,43,31,.10) 0 2px, transparent 2px 9px), linear-gradient(165deg,#a87f57,#8a684a 55%,#755539);
+    background-blend-mode:multiply, normal, normal; background-size:140px 140px, auto, cover;
+    border:1px solid rgba(61,43,31,.45); color:#fff6e0;
+    text-shadow:0 1px 0 rgba(255,240,214,.28), 0 -1px 1px rgba(40,24,10,.55);}
+  .cell .tileface .L{font-size:6.4cqw;font-weight:800;line-height:1;}
+  .cell .tileface .V{position:absolute;right:2.5px;bottom:1px;font-size:2.9cqw;font-weight:700;}
+  .cell .tileface.blankface{background-image:var(--paper-noise), linear-gradient(165deg,#d8c096,#b39a72);}
+  .cell.pending .tileface{outline:2.5px dashed #fff3c4;outline-offset:-2.5px;background-image:var(--paper-noise), linear-gradient(165deg,#c79a63,#a87f57);}
+  .cell.keeper-new .tileface{animation:keeperGlow 2.4s ease-out;}
+  @keyframes keeperGlow{0%{box-shadow:0 0 0 3px #ffd166, 0 0 18px 6px rgba(255,209,102,.8);}100%{box-shadow:0 0 0 0 rgba(255,209,102,0);}}
+  .cell.hint-hl{animation:hintPulse 1s ease-in-out infinite;}
+  @keyframes hintPulse{0%,100%{box-shadow:inset 0 0 0 2px rgba(63,158,77,.0);}50%{box-shadow:inset 0 0 0 3.5px rgba(63,158,77,.95);}}
+  .cell.shake{animation:cellShake .3s ease-in-out;}
+  @keyframes cellShake{0%,100%{transform:translateX(0);}25%{transform:translateX(-2.5px);}75%{transform:translateX(2.5px);}}
+  #keeperLine{min-height:24px;text-align:center;font-size:15px;font-weight:700;color:#8a5a18;margin-top:8px;}
+  body.mode-night #keeperLine{color:#ffd98a;}
+  #msg{min-height:26px;text-align:center;font-size:16px;font-weight:600;margin-top:2px;}
+  #msg.err{color:#b3352b;}
+  #previewLine{min-height:22px;text-align:center;font-size:14.5px;color:var(--teal);font-weight:700;}
+  /* ---------- rack + play bar ---------- */
+  #rack{display:flex;gap:6px;justify-content:center;margin:10px 0 4px;min-height:56px;flex-wrap:nowrap;}
+  .rtile{position:relative;width:52px;height:56px;border-radius:9px;border:1px solid rgba(61,43,31,.5);cursor:pointer;
+    background-image:var(--paper-noise), repeating-linear-gradient(93deg, rgba(61,43,31,.10) 0 2px, transparent 2px 10px), linear-gradient(165deg,#a87f57,#8a684a 55%,#755539);
+    background-blend-mode:multiply, normal, normal; background-size:140px 140px, auto, cover;
+    color:#fff6e0;font-family:inherit;box-shadow:0 4px 10px rgba(61,43,31,.35);
+    text-shadow:0 1px 0 rgba(255,240,214,.28), 0 -1px 1px rgba(40,24,10,.55);}
+  .rtile .L{font-size:27px;font-weight:800;line-height:1;display:block;margin-top:7px;}
+  .rtile .V{position:absolute;right:5px;bottom:3px;font-size:13px;font-weight:700;}
+  .rtile.sel{transform:translateY(-9px);outline:3px solid var(--accent);box-shadow:0 10px 18px rgba(61,43,31,.4);}
+  .rtile.used{opacity:.28;pointer-events:none;}
+  .rtile.swap-pick{outline:3.5px solid #b3352b;transform:translateY(-6px);}
+  .rtile.blanktile .L{color:#ffe9a8;}
+  .playbar{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:8px 0 4px;}
+  .btn{font-family:inherit;font-size:16px;font-weight:700;border-radius:12px;border:1px solid rgba(125,95,73,.3);cursor:pointer;
+    padding:11px 15px;min-height:50px;color:var(--ink);
+    background-image:var(--paper-noise), linear-gradient(170deg,#fffaf0,#fbeed3); background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    box-shadow:0 3px 9px rgba(61,43,31,.18);}
+  .btn:active{transform:translateY(1px);}
+  .btn[disabled]{opacity:.5;cursor:default;}
+  .btn.primary{background-image:var(--paper-noise), linear-gradient(165deg,#eda92e,#d9941e 60%,#c07f14); color:#fff; border-color:rgba(120,72,0,.4);}
+  .btn.big{font-size:19px;min-height:58px;padding:13px 22px;flex:1 1 180px;}
+  .btn.armed{background-image:var(--paper-noise), linear-gradient(165deg,#c94f42,#b3352b); color:#fff;}
+  .controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px;}
+  .controls .btn{font-size:14.5px;min-height:46px;padding:9px 12px;}
+  /* ---------- panels / overlays ---------- */
+  .panel{position:relative;z-index:2;margin:12px 0;padding:18px;border-radius:16px;
+    background-image:var(--paper-noise), linear-gradient(170deg,#fffaf0,#fdf1da); background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    border:1px solid rgba(125,95,73,.22); box-shadow:0 12px 32px rgba(61,43,31,.28); color:var(--ink);}
+  .panel h3{margin-bottom:8px;font-size:19px;}
+  .panel p{margin:7px 0;font-size:15px;}
+  .panel[hidden]{display:none;}
+  .pack-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid rgba(125,95,73,.18);padding:11px 0;}
+  .pack-row .pn{font-weight:800;} .pack-row .pd{font-size:13px;color:var(--muted);}
+  .mode-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid rgba(125,95,73,.18);padding:11px 0;}
+  .mode-row .mn{font-weight:800;} .mode-row .md{font-size:13px;color:var(--muted);max-width:300px;}
+  #overlay{position:fixed;inset:0;z-index:7000;background:rgba(24,16,8,.72);display:flex;align-items:center;justify-content:center;padding:18px;}
+  #overlay[hidden]{display:none;}
+  .overlay-card{background-image:var(--paper-noise), linear-gradient(170deg,#fffaf0,#fdf1da); background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    border:1px solid rgba(125,95,73,.3);border-radius:18px;padding:24px 22px;max-width:440px;width:100%;text-align:center;color:var(--ink);
+    box-shadow:0 18px 50px rgba(0,0,0,.5);max-height:88vh;overflow:auto;}
+  .overlay-card h2{margin-bottom:8px;}
+  .overlay-card .btn{display:block;width:100%;margin-top:10px;}
+  #letterPicker{position:fixed;inset:0;z-index:7200;background:rgba(24,16,8,.72);display:flex;align-items:center;justify-content:center;padding:18px;}
+  #letterPicker[hidden]{display:none;}
+  #letterGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px;}
+  #letterGrid button{font-family:inherit;font-size:19px;font-weight:800;min-height:46px;border-radius:9px;border:1px solid rgba(61,43,31,.4);cursor:pointer;
+    background-image:var(--paper-noise), linear-gradient(165deg,#a87f57,#8a684a); background-blend-mode:multiply, normal; color:#fff6e0;}
+  #startGate{position:fixed;inset:0;z-index:8000;display:flex;align-items:center;justify-content:center;padding:18px;
+    background-image:var(--paper-noise), linear-gradient(180deg, hsl(38 85% 88%) 0%, hsl(42 90% 80%) 100%); background-blend-mode:multiply, normal; background-size:140px 140px, cover;}
+  #startGate[hidden]{display:none;}
+  .start-card{background-image:var(--paper-noise), linear-gradient(170deg,#fffaf0,#fdf1da); background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+    border:1px solid rgba(125,95,73,.25);border-radius:20px;padding:28px 24px;max-width:430px;width:100%;text-align:center;color:var(--ink);
+    box-shadow:0 18px 50px rgba(61,43,31,.35);}
+  .start-card h2{font-size:30px;margin:4px 0 6px;}
+  .start-card p{font-size:16.5px;margin-bottom:16px;}
+  #teachToast{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);z-index:9000;background:#b7791f;color:#fff8e6;font-weight:800;font-size:16.5px;padding:12px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45);pointer-events:none;text-align:center;max-width:88vw;}
+  #teachToast[hidden]{display:none;}
+  .ex-board{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#efe0c0;border-radius:10px;padding:9px 11px;white-space:pre;overflow-x:auto;line-height:1.5;}
+</style>
+<style>
+/* PLAYCHROME */
+#pcPauseBtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:6000;width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.65);background:rgba(20,16,8,.82);color:#fff;font-size:24px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 14px rgba(0,0,0,.45);}
+body.pc-playing #pcPauseBtn{display:flex;}
+#pcMenu{position:fixed;inset:0;z-index:6500;background:rgba(8,6,3,.72);display:flex;align-items:center;justify-content:center;padding:18px;}
+#pcMenu[hidden]{display:none;}
+.pc-menu-card{background:#1d1830;color:#f5efe2;border-radius:18px;padding:20px;width:min(430px,94vw);max-height:88vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.55);}
+.pc-menu-card h2{margin:0 0 12px;font-size:1.3rem;text-align:center;}
+.pc-menu-btn{display:block;width:100%;min-height:56px;margin:8px 0;padding:12px 16px;font-size:1.05rem;font-weight:700;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#2e2850;color:#f5efe2;cursor:pointer;text-align:center;}
+.pc-menu-btn.pc-resume{background:#ffd166;color:#231a04;border-color:#ffd166;font-size:1.2rem;min-height:64px;}
+#startBtn{min-height:84px !important;font-size:1.6rem !important;padding:20px 30px !important;width:100% !important;font-weight:900 !important;letter-spacing:.02em;border-radius:18px !important;box-shadow:0 10px 28px rgba(0,0,0,.4) !important;}
+body.pc-playing footer,body.pc-playing .pitch,body.pc-playing .controls,body.pc-playing .sg-storebtn{display:none !important;}
+body.pc-playing header{display:none !important;}
+body.pc-playing .hud{pointer-events:none !important;}
+body.pc-playing .topbar{padding:2px 0 !important;margin:0 !important;}
+body.pc-playing .hud{gap:4px !important;margin:2px 0 !important;}
+body.pc-playing .hud .stat{padding:2px 10px !important;}
+body.pc-playing .hud .stat span{font-size:17px !important;}
+body.pc-playing #goalLine,body.pc-playing #stoneCircle,body.pc-playing .circle-label,body.pc-playing #keeperLine,body.pc-playing #msg,body.pc-playing #previewLine{pointer-events:none !important;}
+body.pc-playing #boardWrap,body.pc-playing #rack,body.pc-playing .playbar{touch-action:none;}
+body.pc-playing #rack{position:relative;z-index:50;}
+</style>
+<style>
+/* GRAPHICS STANDARD 2026-11-30 — presentation only: light, materials, shadows, depth, UI sheen.
+   No gameplay, layout logic, or content changes. Letter colours are untouched so contrast cannot drop;
+   tiles keep their warm wood face and gain an ivory bevel highlight rather than a pale fill. */
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 11% 16%, rgba(217,148,30,.10) 0 92px, transparent 94px),
+    radial-gradient(circle at 89% 74%, rgba(138,104,74,.13) 0 124px, transparent 126px),
+    radial-gradient(circle at 79% 9%, rgba(255,248,236,.20) 0 58px, transparent 60px),
+    radial-gradient(circle at 22% 88%, rgba(138,104,74,.09) 0 74px, transparent 76px);}
+body::after{background:
+  radial-gradient(120% 90% at 50% 30%, transparent 48%, rgba(93,64,32,.20) 88%, rgba(61,38,18,.34) 100%),
+  linear-gradient(180deg, rgba(255,255,255,.10) 0%, transparent 18%, transparent 82%, rgba(93,64,32,.15) 100%);}
+.logo{text-shadow:0 1px 0 rgba(255,248,236,.65), 0 -1px 1px rgba(93,64,32,.28), 0 3px 8px rgba(61,43,31,.18);}
+/* ---- UI surfaces: gradient already present; add top border-light + deeper soft shadow ---- */
+.hud .stat,.panel,.overlay-card,.start-card{border-top:1px solid rgba(255,255,255,.85);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75), inset 0 -2px 5px rgba(125,95,73,.10), 0 14px 30px rgba(61,43,31,.26);}
+.btn{border-top:1px solid rgba(255,255,255,.8);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8), inset 0 -2px 4px rgba(125,95,73,.14), 0 5px 12px rgba(61,43,31,.22);}
+.btn.primary{box-shadow:inset 0 1px 0 rgba(255,240,214,.75), inset 0 -2px 5px rgba(120,72,0,.28), 0 6px 14px rgba(146,96,10,.32);}
+/* ---- stone circle: speckle, bevel, and a contact shadow so stones sit INTO the parchment ---- */
+.stone{background-image:var(--paper-noise), radial-gradient(rgba(61,43,31,.28) 1px, transparent 1.5px), radial-gradient(circle at 35% 30%, #efdcb2, #c9b18c 62%, #a68a64);
+  background-size:140px 140px, 7px 7px, cover;
+  box-shadow:inset 0 2px 3px rgba(255,248,236,.75), inset 0 -3px 5px rgba(93,64,32,.42), 0 2px 4px rgba(61,43,31,.45), 0 0 0 3px rgba(93,64,32,.07);}
+.stone.lit{box-shadow:inset 0 2px 3px rgba(255,252,230,.8), inset 0 -3px 5px rgba(146,96,10,.35), 0 2px 4px rgba(61,43,31,.4), 0 0 12px 3px rgba(244,185,66,.65);}
+/* ---- board: stone bevel + speckle, deep seams (ambient occlusion), contact ring on the parchment ---- */
+#boardWrap{background-image:var(--paper-noise), radial-gradient(rgba(255,240,214,.16) 1px, transparent 1.5px), radial-gradient(rgba(40,24,10,.20) 1px, transparent 1.5px), linear-gradient(155deg,#99744f,#755539 58%,#5c3f27);
+  background-size:140px 140px, 9px 9px, 11px 11px, cover; background-position:0 0, 0 0, 4px 5px, 0 0;
+  box-shadow:0 20px 38px rgba(61,43,31,.42), 0 4px 10px rgba(61,43,31,.30), 0 0 0 1px rgba(61,38,18,.35), 0 0 0 6px rgba(93,64,32,.08), inset 0 2px 0 rgba(255,240,214,.5), inset 0 -4px 8px rgba(40,24,10,.5);}
+body.mode-night #boardWrap{background-image:var(--paper-noise), radial-gradient(rgba(240,233,216,.12) 1px, transparent 1.5px), radial-gradient(rgba(0,0,0,.25) 1px, transparent 1.5px), linear-gradient(155deg,#554a74,#332c4c 60%,#241e38);
+  background-size:140px 140px, 9px 9px, 11px 11px, cover; background-position:0 0, 0 0, 4px 5px, 0 0;}
+#board{background:#46311d;border-radius:8px;box-shadow:inset 0 3px 10px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,240,214,.16);}
+body.mode-night #board{background:#1d1830;}
+.cell{background-image:linear-gradient(155deg,#f6e8c6,#e9d5a9 70%,#dec493);
+  box-shadow:inset 0 2px 5px rgba(93,64,32,.38), inset 0 -1px 0 rgba(255,252,240,.5), inset 1px 0 0 rgba(93,64,32,.14);}
+/* premium squares: top-left sheen over richer gradients; hues unchanged so DL/TL/DW/TW stay instantly distinct */
+.cell.p-dl{background-image:linear-gradient(135deg, rgba(255,255,255,.6), rgba(255,255,255,0) 48%), linear-gradient(155deg,#e2eef9,#b7d0e9);}
+.cell.p-tl{background-image:linear-gradient(135deg, rgba(255,255,255,.5), rgba(255,255,255,0) 48%), linear-gradient(155deg,#bcd6ef,#7ea6d0);}
+.cell.p-dw{background-image:linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,0) 48%), linear-gradient(155deg,#fadfd0,#eda98f);}
+.cell.p-tw{background-image:linear-gradient(135deg, rgba(255,255,255,.5), rgba(255,255,255,0) 48%), linear-gradient(155deg,#f2ab8c,#d96a45);}
+.cell.p-star{background-image:linear-gradient(135deg, rgba(255,255,255,.6), rgba(255,255,255,0) 48%), linear-gradient(155deg,#ffeda6,#f0c64e);}
+/* ---- tiles: ivory bevel highlight + letterpress letters (face colour and letter colour unchanged) ---- */
+.cell .tileface{background-image:var(--paper-noise), radial-gradient(circle at 30% 18%, rgba(255,246,224,.26), rgba(255,246,224,0) 55%), repeating-linear-gradient(93deg, rgba(61,43,31,.10) 0 2px, transparent 2px 9px), linear-gradient(155deg,#a87f57,#84603e 55%,#6b4a2e);
+  box-shadow:inset 0 2px 0 rgba(255,248,230,.55), inset 0 -3px 0 rgba(40,24,10,.5), inset 2px 0 0 rgba(255,248,230,.20), inset -2px 0 0 rgba(40,24,10,.24), inset 0 0 0 1px rgba(255,248,230,.14), 0 2px 5px rgba(40,24,10,.4);
+  text-shadow:0 -1px 1px rgba(40,24,10,.7), 0 1px 0 rgba(255,240,214,.38), 0 2px 3px rgba(40,24,10,.35);}
+.cell .tileface.blankface{background-image:var(--paper-noise), radial-gradient(circle at 30% 18%, rgba(255,252,240,.35), rgba(255,252,240,0) 55%), linear-gradient(155deg,#e0c69c,#b39a72 70%,#9a7f58);}
+.cell.pending .tileface{background-image:var(--paper-noise), radial-gradient(circle at 30% 18%, rgba(255,246,224,.26), rgba(255,246,224,0) 55%), linear-gradient(155deg,#cfa26b,#a87f57 70%,#8a684a);}
+/* ---- rack: a set-in tray with its own shadow; rack tiles get the same bevel + letterpress ---- */
+#rack{background-image:var(--paper-noise), linear-gradient(165deg,#8a684a,#6e4f33 70%,#5c3f27); background-blend-mode:multiply, normal; background-size:140px 140px, cover;
+  border:1px solid rgba(61,38,18,.4); border-radius:14px; padding:8px 6px;
+  box-shadow:inset 0 2px 6px rgba(40,24,10,.55), inset 0 -1px 0 rgba(255,240,214,.25), 0 12px 24px rgba(61,43,31,.35), 0 0 0 5px rgba(93,64,32,.07);}
+body.mode-night #rack{background-image:var(--paper-noise), linear-gradient(165deg,#4a4266,#2c2647); }
+.rtile{background-image:var(--paper-noise), radial-gradient(circle at 30% 18%, rgba(255,246,224,.26), rgba(255,246,224,0) 55%), repeating-linear-gradient(93deg, rgba(61,43,31,.10) 0 2px, transparent 2px 10px), linear-gradient(155deg,#a87f57,#84603e 55%,#6b4a2e);
+  box-shadow:inset 0 2px 0 rgba(255,248,230,.55), inset 0 -3px 0 rgba(40,24,10,.5), inset 2px 0 0 rgba(255,248,230,.20), inset -2px 0 0 rgba(40,24,10,.24), 0 7px 14px rgba(40,24,10,.45);
+  text-shadow:0 -1px 1px rgba(40,24,10,.7), 0 1px 0 rgba(255,240,214,.38), 0 2px 3px rgba(40,24,10,.35);}
+.rtile.sel{box-shadow:inset 0 2px 0 rgba(255,248,230,.55), inset 0 -3px 0 rgba(40,24,10,.5), 0 14px 22px rgba(40,24,10,.5);}
+#letterGrid button{box-shadow:inset 0 1px 0 rgba(255,248,230,.5), inset 0 -2px 0 rgba(40,24,10,.4), 0 3px 7px rgba(40,24,10,.35);
+  text-shadow:0 -1px 1px rgba(40,24,10,.65), 0 1px 0 rgba(255,240,214,.3);}
+/* ---- start-screen hero: gentle gloss sweep ---- */
+.start-card{position:relative;overflow:hidden;}
+.start-card::after{content:'';position:absolute;top:-25%;bottom:-25%;width:42%;left:-65%;pointer-events:none;
+  background:linear-gradient(105deg, transparent, rgba(255,255,255,.38), transparent); transform:skewX(-18deg);
+  animation:gfxGloss 4.6s ease-in-out infinite;}
+@keyframes gfxGloss{0%,55%{left:-65%;}88%,100%{left:135%;}}
+@media (prefers-reduced-motion: reduce){ .start-card::after{animation:none;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="screen">
+    <div class="topbar">
+      <header><div class="logo">🔤 Word<span>Hollow</span></div></header>
+      <div class="hud">
+        <div class="stat" id="statYou"><small>You</small><span id="scoreYou">0</span></div>
+        <div class="stat" id="statKeeper"><small>🪨 Keeper</small><span id="scoreKeeper">0</span></div>
+        <div class="stat"><small>Tiles left</small><span id="bagCount">–</span></div>
+        <div class="stat"><small>Wonder bank</small><span id="bank">0</span></div>
+      </div>
+    </div>
+
+    <main class="stage">
+      <div id="goalLine">Outscore the Hollow Keeper, one word at a time.</div>
+      <div id="stoneCircle" aria-label="The stone circle"></div>
+      <p class="circle-label">The stone circle — a stone lights for every 50 points you score.</p>
+      <div id="boardWrap"><div id="board" role="grid" aria-label="Word board"></div></div>
+      <div id="keeperLine" aria-live="polite"></div>
+      <div id="msg" aria-live="polite"></div>
+      <div id="previewLine"></div>
+      <div id="rack" aria-label="Your letter tiles"></div>
+      <div class="playbar">
+        <button type="button" class="btn primary big" id="playBtn">▶ Play word</button>
+        <button type="button" class="btn" id="recallBtn">↩ Recall</button>
+        <button type="button" class="btn" id="shuffleBtn">🔀 Shuffle</button>
+        <button type="button" class="btn" id="swapBtn">🔁 Swap</button>
+        <button type="button" class="btn" id="hintBtn">💡 Hint</button>
+      </div>
+      <div id="teachToast" hidden></div>
+    </main>
+
+    <div class="controls">
+      <button type="button" class="btn" id="helpBtn">? How to Play</button>
+      <button type="button" class="btn" id="boostBtn">⚡ Wonder Packs</button>
+      <button type="button" class="btn" id="modeBtn">🌙 Match mode</button>
+      <button type="button" class="btn" id="shareBtn">📤 Share</button>
+      <button type="button" class="btn" id="soundBtn">🔊 Sound</button>
+    </div>
+
+    <p class="pitch">A turn-based word duel in the Hollow. Build words on the big board, cross the Keeper's words, light the stones — your Wonder never resets.</p>
+    <footer>Word Hollow — a word duel for grown-ups. Wonder is earned by playing; packs are only a shortcut.<br>Made in Las Vegas.<br><span style="font-size:13px"><a href="https://www.sglifeinsurance.com/apps/">More Life Apps</a> · <a href="https://www.sglifeinsurance.com/games/">Play Games</a></span></footer>
+  </div>
+
+  <div class="panel" id="helpPanel" hidden>
+    <h3>How to Play</h3>
+    <p><b>The duel:</b> you and the Hollow Keeper take turns building words on the same board, Scrabble-style. The Keeper answers every turn you take. Outscore it before the tiles run out.</p>
+    <p><b>Your turn:</b> tap one of your letter tiles, then tap a board square to set it down. Your tiles must land in <b>one straight line</b> and connect with letters already on the board — the board always opens with a word across the middle, so you never start from blank. Tap a tile you placed to pick it back up, or use <b>↩ Recall</b> to take them all back. When your word is ready, tap <b>▶ Play word</b>.</p>
+    <p><b>Scoring:</b> every letter has a value (shown on the tile). Every word your play forms counts — the main word <i>and</i> any little cross-words. Bonus squares count only on the turn a tile first lands on them: <b>DL</b> doubles the letter, <b>TL</b> triples it, <b>DW</b> doubles the whole word, <b>TW</b> triples it — and a tile on a bonus counts in every word it forms that turn. Play all 7 tiles in one turn for a <b>+50 BINGO</b>.</p>
+    <div class="ex-board">T = Triple Word · D = Double Word
+t = Triple Letter · d = Double Letter
+★ centre = Double Word</div>
+    <p><b>Blank tiles</b> (the golden <b>?</b>) can be any letter you choose — they score 0.</p>
+    <p><b>Words must be real:</b> the game checks every word against its word list (the public-domain ENABLE list — 141,047 words) and gently blocks anything that isn't in it. No bluffing.</p>
+    <p><b>🔁 Swap:</b> tap Swap, tap the tiles you want to trade, then tap Swap again to trade them — it uses your turn. Tap Swap twice with no tiles chosen to pass.</p>
+    <p><b>💡 Hint:</b> a hint finds a strong play for your tiles and lights up where it goes. It spends a hint token if you have one, otherwise 15 Wonder. Tokens come from the Store.</p>
+    <p><b>The end:</b> when the tile bag is empty and one side plays its last tile, the match ends — the other side's leftover tile points pass to the player who went out. If both sides swap or pass twice running, the match ends and each side loses its own leftover points. Highest score wins.</p>
+    <p><b>Earning Wonder:</b> win or lose, you bank <b>1 Wonder for every 5 points you score</b>, plus <b>25 more for a win</b>, when the match ends. Your bank <b>never resets</b>. Wonder packs are only a shortcut — everything can be earned by playing.</p>
+    <p><b>Match modes:</b> 🌙 <b>The Deep Hollow</b> and <b>Night Words</b> (a race to 150 against the Keeper at full strength) are the Full Game's deeper matches, in the Store. The standard Keeper picks from among its best plays; the deep Keepers barely hold back.</p>
+    <p><b>The stones:</b> a stone on the circle lights for every 50 points you score in a match.</p>
+    <p><b>Your data:</b> everything saves on this device only. Nothing is uploaded.</p>
+    <button type="button" class="btn" id="helpClose" style="margin-top:12px;">Close</button>
+  </div>
+
+  <div class="panel" id="boostPanel" hidden>
+    <h3>⚡ Wonder Packs — top up your bank</h3>
+    <p>Short on Wonder? Packs top up your bank with the same Wonder you earn by playing — it spends on hints exactly the same way. <b>Buying is only a shortcut, never a requirement</b> — everything here can be earned by playing.</p>
+    <p>Your bank: <b><span id="boostBank">0</span> Wonder</b></p>
+    <div id="boostItems"></div>
+    <button type="button" class="btn" id="boostClose" style="margin-top:12px;">Close</button>
+  </div>
+
+  <div class="panel" id="modePanel" hidden>
+    <h3>🌙 Match mode</h3>
+    <p>Pick who you face. Changing mode starts a fresh match.</p>
+    <div id="modeList"></div>
+    <button type="button" class="btn" id="modeClose" style="margin-top:12px;">Close</button>
+  </div>
+
+  <div class="panel" id="sharePanel" hidden>
+    <h3>📤 Share Word Hollow</h3>
+    <p>Send a friend to the Hollow — the Keeper is waiting for them too.</p>
+    <button type="button" class="btn primary" id="shareGameBtn" style="margin:4px 4px 4px 0;">🎮 Share the game</button>
+    <button type="button" class="btn" id="shareCopyBtn" style="margin:4px 0;">🔗 Copy link</button>
+    <p style="margin-top:8px;">Word Hollow never posts anything by itself — sharing is always your tap, your choice.</p>
+    <button type="button" class="btn" id="shareClose" style="margin-top:8px;">Close</button>
+  </div>
+
+  <div class="panel" id="soundPanel" hidden>
+    <h3>🔊 Sound</h3>
+    <p>Want your own music? Start it in Apple Music or Spotify, then play — our sounds won't stop it. Turn Sound Effects off for music only.</p>
+    <label style="display:block;font-size:16px;margin:8px 0;"><input type="checkbox" id="sfxToggle"> Sound Effects</label>
+    <button type="button" class="btn" id="soundClose" style="margin-top:12px;">Close</button>
+  </div>
+</div>
+
+<div id="startGate" role="dialog" aria-label="Welcome to Word Hollow">
+  <div class="start-card">
+    <div style="font-size:52px" aria-hidden="true">🔤</div>
+    <h2>Word Hollow</h2>
+    <p>Outscore the Hollow Keeper, one word at a time — <b>free to play</b>.</p>
+    <button type="button" class="btn primary" id="startBtn">Start playing</button>
+  </div>
+</div>
+
+<div id="letterPicker" hidden role="dialog" aria-label="Choose a letter for your blank tile">
+  <div class="overlay-card">
+    <h2>Blank tile — pick a letter</h2>
+    <p>The tile will play as this letter and score 0.</p>
+    <div id="letterGrid"></div>
+    <button type="button" class="btn" id="letterCancel" style="display:block;width:100%;margin-top:12px;">Cancel</button>
+  </div>
+</div>
+
+<div id="overlay" hidden><div class="overlay-card" id="overlayCard"></div></div>
+<script>
+/* ============================================================================
+   STORE MODULE — FREE core game + $6.99 Full Game unlock (deeper content) + direct-buy upgrade shelf +
+   pending-purchase fallback. Injected before the game's own script so all
+   crediting lands in localStorage BEFORE the game loads its save.
+   Crediting rules (never double-credit):
+     - A purchase is credited when proven by the Stripe return URL param
+       (?pack= / ?item= / ?unlock=1) together with its pending record, OR by
+       the paid-return marker the /thankyou/ page writes after a real payment,
+       OR (first sighting only) by a bare return param.
+     - A pending record with NO return param and NO marker was an abandoned
+       checkout — it is discarded UNcredited. Nothing paid is ever lost, and
+       nothing unpaid is ever credited.
+   ============================================================================ */
+(function(){
+  var CFG = {
+    name: 'Word Hollow',
+    saveKey: 'wordhollow-save-v1',
+    altKeys: ['wordhollow-profile-v1', 'wordhollow-sound-v1'],
+    perks: ['🌙 The Deep Hollow pack — the two hardest Keeper matches in the game: The Deep Hollow (deep woods) and Night Words (a race to 150), where the Keeper holds almost nothing back, on top of the free standard match', 'One payment, yours forever on this device — no subscription, no ads, no timers'],
+    defaultSave: function(){ return { contentVersion:2, meta:{ bank:0, lifetime:0, hintTokens:0 }, setsLit:{}, learned:[], stats:{ words:0, sets:0 }, daily:{ lastKey:null, streak:0, results:{} }, progress:null }; },
+    items: [
+    { id:'hintPack5', name:'Hint Tokens ×5', price:'1.99', desc:'Five hint tokens. A hint finds a strong play for your tiles and lights up where it goes — tokens are spent before Wonder, right in the match.', repeatable:true, effects:[{ meta:'hintTokens', add:5 }] },
+    { id:'hintPack20', name:'Hint Tokens ×20', price:'4.99', desc:'Twenty hint tokens — a well-stocked lantern for the deep matches.', repeatable:true, tag:'Best Value', effects:[{ meta:'hintTokens', add:20 }] },
+    { id:'hintPack60', name:'Hint Tokens ×60', price:'9.99', desc:'Sixty hint tokens. The Keeper holds no secrets from you.', repeatable:true, effects:[{ meta:'hintTokens', add:60 }] }
+    ]
+  };
+  var STORE_LINKS = {
+    /* UNLOCK_LINK: the $6.99 full-game unlock — Stripe link whose redirect returns ?unlock=1 */
+    unlock: 'https://buy.stripe.com/6oU3cxdgg7chaBk8rHdnW10', /* UNLOCK_LINK */
+    /* ITEM LINKS: one Stripe link per item id — each redirect returns ?item=<id> */
+    items: { hintPack5: 'https://buy.stripe.com/eVqeVfgss0NTdNwgYddnW1J', hintPack20: 'https://buy.stripe.com/dRm5kF5N01RX7p8gYddnW1K', hintPack60: 'https://buy.stripe.com/7sY28ta445497p837ndnW1L' }
+  };
+  var LS = null;
+  try { LS = window.localStorage; } catch(e){}
+  if (!LS) return;
+  function get(k){ try { return LS.getItem(k); } catch(e){ return null; } }
+  function set(k, v){ try { LS.setItem(k, v); } catch(e){} }
+  function del(k){ try { LS.removeItem(k); } catch(e){} }
+  function parseObj(s, fb){ try { var v = JSON.parse(s); return (v && typeof v === 'object') ? v : fb; } catch(e){ return fb; } }
+
+  var SAVE_KEY = CFG.saveKey;
+  var UNLOCK_KEY = SAVE_KEY + ':unlock-v1';
+  var PENDING_KEY = SAVE_KEY + ':pending-v1';
+  var slug = '';
+  try { slug = (location.pathname.split('/')[1] || ''); } catch(e){}
+  var MARKER_KEY = 'store-paid:' + slug;
+  var PACK_AMOUNTS = [150, 900, 2000, 4600];
+  var PACK_BY_PRICE = { '0.99':150, '4.99':900, '9.99':2000, '19.99':4600 };
+  var itemById = {};
+  CFG.items.forEach(function(it){ itemById[it.id] = it; });
+
+  /* ---------- unlock record / grandfathering ---------- */
+  var unlockRec = parseObj(get(UNLOCK_KEY), null);
+  if (!unlockRec){
+    var hasSave = !!get(SAVE_KEY);
+    if (!hasSave && CFG.altKeys) for (var i = 0; i < CFG.altKeys.length; i++){ if (get(CFG.altKeys[i])){ hasSave = true; break; } }
+    unlockRec = hasSave ? { state:'unlocked', via:'grandfather', receipts:{} }
+                        : { state:'locked', receipts:{} };
+    set(UNLOCK_KEY, JSON.stringify(unlockRec));
+  }
+  if (!unlockRec.receipts) unlockRec.receipts = {};
+  var unlocked = unlockRec.state === 'unlocked';
+
+  /* ---------- credit sources: URL params (P), thank-you marker (M), pending (D) ---------- */
+  var params = null;
+  try { params = new URLSearchParams(location.search); } catch(e){}
+  var P = {};
+  if (params){ ['pack','item','unlock'].forEach(function(k){ var v = params.get(k); if (v) P[k] = v; }); }
+  var ownerParam = params ? params.get('owner') : null;   /* OWNER TEST UNLOCK: test-link param */
+  var M = parseObj(get(MARKER_KEY), {});
+  var D = parseObj(get(PENDING_KEY), {});
+  var hadMarker = !!get(MARKER_KEY);
+
+  var saveObj = null, dirty = false;
+  function loadSaveObj(){
+    if (saveObj) return saveObj;
+    saveObj = parseObj(get(SAVE_KEY), null);
+    if (!saveObj) saveObj = CFG.defaultSave ? CFG.defaultSave() : {};
+    if (!saveObj.meta || typeof saveObj.meta !== 'object') saveObj.meta = {};
+    if (!saveObj.meta.owned || typeof saveObj.meta.owned !== 'object') saveObj.meta.owned = {};
+    return saveObj;
+  }
+  function creditPack(amt){ var s = loadSaveObj(); s.meta.bank = (s.meta.bank|0) + amt; dirty = true; }
+  function creditItem(id){
+    var it = itemById[id]; if (!it) return;
+    var s = loadSaveObj();
+    it.effects.forEach(function(ef){
+      if (ef.owned){
+        if (ef.rank){ var cur = s.meta.owned[ef.owned]; s.meta.owned[ef.owned] = ((cur === true) ? 1 : (cur|0)) + 1; }
+        else s.meta.owned[ef.owned] = true;
+      } else if (ef.meta){ s.meta[ef.meta] = (s.meta[ef.meta]|0) + (ef.add|0); }
+    });
+    dirty = true;
+  }
+  function creditUnlock(){ unlocked = true; unlockRec.state = 'unlocked'; unlockRec.via = 'purchase'; }
+
+  var creditedNotes = [];
+  function resolve(kind, id, applyFn){
+    var k = kind + ':' + id;
+    var inP = (kind === 'pack' && P.pack === String(id)) || (kind === 'item' && P.item === id) || (kind === 'unlock' && P.unlock === '1');
+    var inM = (kind === 'pack' && M.pack === String(id)) || (kind === 'item' && M.item === id) || (kind === 'unlock' && M.unlock === '1');
+    var inD = !!D[k];
+    var credit = false;
+    if (inM) credit = true;                       /* thank-you marker = proof of payment */
+    else if (inP && inD) credit = true;           /* Stripe return for a purchase started here */
+    else if (inP && !unlockRec.receipts[k]) credit = true;  /* first-sighting bare return */
+    if (credit){ applyFn(); unlockRec.receipts[k] = 1; creditedNotes.push(k); }
+    if (inD) delete D[k];                          /* pending resolved either way — never twice */
+  }
+
+  /* packs */
+  var packIds = {};
+  if (P.pack && PACK_AMOUNTS.indexOf(parseInt(P.pack, 10)) >= 0) packIds[P.pack] = 1;
+  if (M.pack && PACK_AMOUNTS.indexOf(parseInt(M.pack, 10)) >= 0) packIds[M.pack] = 1;
+  Object.keys(D).forEach(function(k){ if (k.indexOf('pack:') === 0) packIds[k.slice(5)] = 1; });
+  Object.keys(packIds).forEach(function(amt){ resolve('pack', amt, function(){ creditPack(parseInt(amt, 10)); }); });
+  /* items */
+  var itemIds = {};
+  if (P.item && itemById[P.item]) itemIds[P.item] = 1;
+  if (M.item && itemById[M.item]) itemIds[M.item] = 1;
+  Object.keys(D).forEach(function(k){ if (k.indexOf('item:') === 0 && itemById[k.slice(5)]) itemIds[k.slice(5)] = 1; });
+  Object.keys(itemIds).forEach(function(id){ resolve('item', id, function(){ creditItem(id); }); });
+  /* unlock */
+  if (P.unlock === '1' || M.unlock === '1' || D['unlock:1']) resolve('unlock', '1', creditUnlock);
+
+  /* OWNER TEST UNLOCK — ?owner=<test code> sets the same permanent unlocked
+     flag a completed purchase sets (state:'unlocked' in the same unlock
+     record), tagged via:'owner-test' so the record stays honest. Grants the
+     game unlock ONLY — no packs, items, points or Gold are credited. */
+  var ownerUnlockedNow = false;
+  if (ownerParam === 'goldbean' && !unlocked){
+    creditUnlock(); unlockRec.via = 'owner-test'; ownerUnlockedNow = true;
+  }
+
+  if (dirty) set(SAVE_KEY, JSON.stringify(saveObj));
+  del(PENDING_KEY);                                  /* every pending record was resolved above */
+  if (hadMarker) del(MARKER_KEY);
+  set(UNLOCK_KEY, JSON.stringify(unlockRec));
+
+  /* strip the crediting params so the game's own handlers cannot double-credit;
+     unrelated params (challenge links etc.) are preserved. */
+  if (params && (P.pack || P.item || P.unlock || ownerParam)){
+    try {
+      var kept = [];
+      params.forEach(function(v, k){ if (k !== 'pack' && k !== 'item' && k !== 'unlock' && k !== 'owner') kept.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)); });
+      history.replaceState(null, '', location.pathname + (kept.length ? '?' + kept.join('&') : '') + location.hash);
+    } catch(e){}
+  }
+
+  function writePending(kind, id){
+    var d = parseObj(get(PENDING_KEY), {});
+    d[kind + ':' + id] = { ts: Date.now() };
+    set(PENDING_KEY, JSON.stringify(d));
+  }
+  /* the game's own pack buttons: record a pending pack before it navigates to Stripe */
+  if (CFG.items.length){
+    document.addEventListener('click', function(ev){
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      var btn = t.closest('[data-boost-pack]') || t.closest('#boostItems button, #shopPacks button');
+      if (!btn) return;
+      var m = /\$(\d+\.\d{2})/.exec(btn.textContent || '');
+      if (m && PACK_BY_PRICE[m[1]]) writePending('pack', String(PACK_BY_PRICE[m[1]]));
+    }, true);
+  }
+
+  /* ---------- DOM: unlock gate + store shelf ---------- */
+  function ready(fn){ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  ready(function(){
+    var css = document.createElement('style');
+    css.textContent =
+      '.sg-lock{position:fixed;inset:0;z-index:99999;background:rgba(8,10,20,.93);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}' +
+      '.sg-card{background:#171a2e;color:#f2ead8;border:1px solid #3a3f63;border-radius:18px;max-width:440px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5);font-family:inherit}' +
+      '.sg-card h2{margin:.2em 0 .1em;font-size:1.7rem}.sg-card h3{margin:.4em 0;font-size:1.25rem}' +
+      '.sg-price{font-size:2rem;font-weight:800;color:#ffd166;margin:.15em 0}' +
+      '.sg-card ul{text-align:left;margin:14px auto;max-width:340px;line-height:1.65;padding-left:20px}' +
+      '.sg-btn{display:inline-block;background:#ffd166;color:#231a04;font-weight:800;border:none;border-radius:999px;padding:14px 30px;font-size:1.08rem;cursor:pointer;min-height:48px}' +
+      '.sg-btn[disabled]{opacity:.55;cursor:default}' +
+      '.sg-note{font-size:.88rem;opacity:.85;margin-top:12px;line-height:1.5}' +
+      '.sg-storebtn{position:fixed;right:12px;bottom:12px;z-index:9000;background:#ffd166;color:#231a04;font-weight:800;border:none;border-radius:999px;padding:12px 18px;font-size:1rem;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.35)}' +
+      '.sg-panel{position:fixed;inset:0;z-index:9500;background:rgba(8,10,20,.88);display:flex;align-items:flex-start;justify-content:center;padding:22px 14px;overflow:auto}' +
+      '.sg-sheet{background:#171a2e;color:#f2ead8;border:1px solid #3a3f63;border-radius:18px;max-width:520px;width:100%;padding:22px 20px;font-family:inherit}' +
+      '.sg-item{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid #2c3050;padding:12px 0}' +
+      '.sg-item .nm{font-weight:700}.sg-item .ds{font-size:.88rem;opacity:.85;line-height:1.45}' +
+      '.sg-buy{background:#ffd166;color:#231a04;font-weight:800;border:none;border-radius:999px;padding:10px 16px;cursor:pointer;white-space:nowrap;min-height:44px}' +
+      '.sg-owned{background:#2c3050;color:#9fe8b1;font-weight:700;border:none;border-radius:999px;padding:10px 16px;white-space:nowrap}' +
+      '.sg-close{background:#2c3050;color:#f2ead8;border:none;border-radius:999px;padding:10px 20px;cursor:pointer;font-weight:700}' +
+      '.sg-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9600;background:#1e3a24;color:#c9f5d2;border:1px solid #3f7a4d;border-radius:12px;padding:12px 18px;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.4);max-width:92vw;text-align:center}';
+    document.head.appendChild(css);
+
+    /* OWNER TEST UNLOCK toast — direct for the test link, via a one-shot
+       session flag after the gate-code reload. */
+    var ownerToastMsg = ownerUnlockedNow;
+    try { if (window.sessionStorage && sessionStorage.getItem('sg-owner-toast')){ ownerToastMsg = true; sessionStorage.removeItem('sg-owner-toast'); } } catch(e){}
+    if (ownerToastMsg){
+      var otoast = document.createElement('div');
+      otoast.className = 'sg-toast';
+      otoast.textContent = '🔑 Owner test unlock — testing mode, no charge';
+      document.body.appendChild(otoast);
+      setTimeout(function(){ if (otoast.parentNode) otoast.parentNode.removeChild(otoast); }, 6000);
+    }
+
+    if (creditedNotes.length){
+      var toast = document.createElement('div');
+      toast.className = 'sg-toast';
+      toast.textContent = '✅ Thank you! Your purchase was credited and saved.';
+      document.body.appendChild(toast);
+      setTimeout(function(){ if (toast.parentNode) toast.parentNode.removeChild(toast); }, 6000);
+    }
+
+    /* FREE-TO-JOIN FLIP (2026-11-30): the old full-screen lock is gone — a
+       brand-new player starts and plays the core game FREE, no paywall.
+       The $6.99 Full Game unlock now lives in the Store panel below and
+       opens only the deeper content named in CFG.perks; each game's own
+       code gates that content on this same unlock record. Existing owners
+       and grandfathered saves keep everything. The owner test code entry
+       moved into the Store panel; the ?owner=goldbean link works as before. */
+
+    if (!CFG.items.length) return;
+    var sbtn = document.createElement('button');
+    sbtn.type = 'button'; sbtn.className = 'sg-storebtn'; sbtn.textContent = '🛒 Store';
+    document.body.appendChild(sbtn);
+    var panel = null;
+    function ownedCount(id){ var s = parseObj(get(SAVE_KEY), null); if (!s || !s.meta || !s.meta.owned) return 0; var v = s.meta.owned[id]; return v === true ? 1 : (v|0); }
+    function metaCount(f){ var s = parseObj(get(SAVE_KEY), null); if (!s || !s.meta) return 0; return s.meta[f]|0; }
+    function renderPanel(){
+      var sheet = panel.querySelector('.sg-sheet');
+      var html = '<h3 style="margin:.1em 0 .3em">🛒 ' + CFG.name + ' Store — upgrades, right now</h3>' +
+        '<p style="margin:.2em 0 6px;font-size:.92rem;opacity:.9">Buy the actual upgrades with real money — no pack-opening, no waiting. <b>Everything here can also be earned by playing</b>; buying is only a shortcut, never a requirement. Consumables are repeatable — buy as many times as you want. Purchases save automatically and are never lost.</p>';
+      if (!unlocked){
+        html += '<div class="sg-item"><div><div class="nm">⭐ Full Game — $6.99 <span style="color:#ffd166">· one-time</span></div>' +
+          '<div class="ds"><b>' + CFG.name + ' is free to play.</b> The Full Game unlock opens the deeper content:<ul style="margin:6px 0 2px;padding-left:18px;line-height:1.55">' + CFG.perks.map(function(p){ return '<li>' + p + '</li>'; }).join('') + '</ul>One payment, yours forever on this device — no subscription.</div></div>' +
+          '<button type="button" class="sg-buy" data-sg-unlock="1">Unlock — $6.99</button></div>';
+      } else {
+        html += '<div class="sg-item"><div><div class="nm">⭐ Full Game</div><div class="ds">Unlocked ✓ — the deeper content is all open: ' + CFG.perks.join(' · ') + '</div></div>' +
+          '<button type="button" class="sg-owned" disabled>Owned ✓</button></div>';
+      }
+      CFG.items.forEach(function(it){
+        var owned = false, label = '';
+        if (it.rankOf){ var n = ownedCount(it.rankOf); label = n ? ('Rank ' + n + ' owned') : ''; }
+        else if (it.effects.length === 1 && it.effects[0].owned && !it.effects[0].rank){ owned = ownedCount(it.effects[0].owned) > 0; }
+        else if (it.effects.length === 1 && it.effects[0].meta){ label = 'You have ' + metaCount(it.effects[0].meta); }
+        html += '<div class="sg-item"><div><div class="nm">' + it.name + (it.tag ? ' <span style="color:#ffd166">· ' + it.tag + '</span>' : '') + '</div>' +
+          '<div class="ds">' + it.desc + (it.repeatable ? ' <i>Repeatable — buy as many times as you want.</i>' : '') + (label ? '<br><b>' + label + '</b>' : '') + '</div></div>' +
+          (owned ? '<button type="button" class="sg-owned" disabled>Owned ✓</button>'
+                 : '<button type="button" class="sg-buy" data-sg-item="' + it.id + '">Buy — $' + it.price + '</button>') + '</div>';
+      });
+      html += '<p class="sg-note" id="sgStoreNote"></p><button type="button" class="sg-close" id="sgStoreClose">Close</button>' +
+        '<p class="sg-note" style="margin-top:14px"><a href="#" id="sgOwnerLink" style="color:inherit;font-size:.82rem;opacity:.65">Owner test code</a></p>' +
+        '<div id="sgOwnerBox" hidden style="margin-top:6px">' +
+          '<input type="text" id="sgOwnerCode" placeholder="Test code" autocomplete="off" style="padding:10px 12px;border-radius:10px;border:1px solid #3a3f63;background:#10132a;color:#f2ead8;font-size:.95rem;max-width:190px"> ' +
+          '<button type="button" class="sg-close" id="sgOwnerBtn">Unlock testing</button>' +
+          '<p class="sg-note" id="sgOwnerMsg"></p>' +
+        '</div>';
+      sheet.innerHTML = html;
+      sheet.querySelector('#sgStoreClose').addEventListener('click', function(){ panel.hidden = true; });
+      var ubtn = sheet.querySelector('[data-sg-unlock]');
+      if (ubtn) ubtn.addEventListener('click', function(){
+        if (STORE_LINKS.unlock){ writePending('unlock', '1'); window.location.href = STORE_LINKS.unlock; }
+        else sheet.querySelector('#sgStoreNote').textContent = 'Payments open very soon — the unlock button goes live the moment checkout does. Thanks for your patience!';
+      });
+      var sgOwnerLink = sheet.querySelector('#sgOwnerLink');
+      if (sgOwnerLink) sgOwnerLink.addEventListener('click', function(ev){
+        ev.preventDefault();
+        var sgBox = sheet.querySelector('#sgOwnerBox');
+        sgBox.hidden = !sgBox.hidden;
+        if (!sgBox.hidden){ var sgInp = sheet.querySelector('#sgOwnerCode'); if (sgInp) sgInp.focus(); }
+      });
+      var sgOwnerBtn = sheet.querySelector('#sgOwnerBtn');
+      if (sgOwnerBtn) sgOwnerBtn.addEventListener('click', function(){
+        var sgVal = (sheet.querySelector('#sgOwnerCode').value || '').trim();
+        if (sgVal === 'goldbean'){
+          creditUnlock(); unlockRec.via = 'owner-test';
+          set(UNLOCK_KEY, JSON.stringify(unlockRec));
+          try { sessionStorage.setItem('sg-owner-toast', '1'); } catch(e){}
+          location.reload();
+        } else {
+          sheet.querySelector('#sgOwnerMsg').textContent = "That code doesn't unlock testing";
+        }
+      });
+      var buys = sheet.querySelectorAll('[data-sg-item]');
+      for (var i = 0; i < buys.length; i++) buys[i].addEventListener('click', function(){
+        var id = this.getAttribute('data-sg-item');
+        var link = STORE_LINKS.items[id];
+        if (link){ writePending('item', id); window.location.href = link; }
+        else sheet.querySelector('#sgStoreNote').textContent = 'That item opens when payments go live — and it can be earned by playing in the meantime.';
+      });
+    }
+    sbtn.addEventListener('click', function(){
+      if (!panel){
+        panel = document.createElement('div');
+        panel.className = 'sg-panel';
+        panel.innerHTML = '<div class="sg-sheet"></div>';
+        document.body.appendChild(panel);
+      }
+      panel.hidden = false;
+      renderPanel();
+    });
+  });
+})();
+
+</script>
+<script>
+'use strict';
+var THEME = { currency: 'Wonder', saveKey: 'wordhollow-save-v1' };
+// ==LOGIC START==
+/* ================= Word Hollow — Scrabble-style duel engine =================
+   You vs the Hollow Keeper on an 11x11 board. Scrabble letter values and the
+   100-tile bag, +50 bingo, premiums count only on the turn a tile lands and
+   in every word that tile forms that turn. Pure logic: no DOM here. */
+var BOARD_N = 11;
+var PREMIUM_ROWS = [
+  'T..t...t..T',
+  '.D..d.d..D.',
+  '..d..t..d..',
+  't..D...D..t',
+  '.d..d.d..d.',
+  '..t..*..t..',
+  '.d..d.d..d.',
+  't..D...D..t',
+  '..d..t..d..',
+  '.D..d.d..D.',
+  'T..t...t..T'
+];
+function premiumAt(r, c){ var ch = PREMIUM_ROWS[r][c]; return ch === '.' ? null : ch; }
+var LETTER_VALUES = { A:1, B:3, C:3, D:2, E:1, F:4, G:2, H:4, I:1, J:8, K:5, L:1, M:3, N:1, O:1, P:3, Q:10, R:1, S:1, T:1, U:1, V:4, W:4, X:8, Y:4, Z:10 };
+function letterValue(L){ return L === '_' ? 0 : (LETTER_VALUES[L] || 0); }
+var TILE_COUNTS = { A:9, B:2, C:2, D:4, E:12, F:2, G:3, H:2, I:9, J:1, K:1, L:4, M:2, N:6, O:8, P:2, Q:1, R:6, S:4, T:6, U:4, V:2, W:2, X:1, Y:2, Z:1, '_':2 };
+var BAG_TOTAL = 100;
+var RACK_SIZE = 7;
+var BINGO_BONUS = 50;
+var HINT_COST = 15;
+var MODES = {
+  standard: { id:'standard', name:'The Stone Circle', keeperTop:6, target:0,
+              starters:['STONE','HOLLOW','MEADOW','GARDEN','EMBER','LANTERN','CIRCLE','WONDER','STREAM','CASTLE'] },
+  deep:     { id:'deep', name:'🌲 The Deep Hollow', keeperTop:2, target:0,
+              starters:['RAVINE','LICHEN','BRACKEN','SYLVAN','QUARTZ','OVERSTORY'] },
+  night:    { id:'night', name:'🌙 Night Words', keeperTop:1, target:150,
+              starters:['VESPER','VIGIL','ZENITH','ECLIPSE','NOCTURNE','TWILIGHT','PENUMBRA'] }
+};
+function modeOf(id){ return MODES[id] || MODES.standard; }
+
+/* ---- Wonder packs (same ladder as the other stone games, renamed) ---- */
+var PACK_LINKS = {
+  150: 'https://buy.stripe.com/14AbJ3a442W1fVEfU9dnW0G',
+  900: 'https://buy.stripe.com/3cIfZj0tu68d7p8fU9dnW0H',
+  2000: 'https://buy.stripe.com/14A8wRekk7chbFo37ndnW0I',
+  4600: 'https://buy.stripe.com/3cIaEZ5NOdAF6l4eQ5dnW0J'
+};
+var BOOST_PACKS = [
+  { id:'wonder-099',  price:'0.99',  amount:150 },
+  { id:'wonder-499',  price:'4.99',  amount:900 },
+  { id:'wonder-999',  price:'9.99',  amount:2000, tag:'Best Value' },
+  { id:'wonder-1999', price:'19.99', amount:4600 }
+];
+function smallestPackFor(shortfall){
+  var largest = null;
+  for (var i = 0; i < BOOST_PACKS.length; i++){
+    if (!largest || BOOST_PACKS[i].amount > largest.amount) largest = BOOST_PACKS[i];
+    if (BOOST_PACKS[i].amount >= shortfall) return BOOST_PACKS[i];
+  }
+  return largest;
+}
+
+/* ================= Seeded RNG ================= */
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function seedFromString(s){ var h=2166136261; for (var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function shuffled(arr, rng){ var a=arr.slice(); for (var i=a.length-1;i>0;i--){ var j=Math.floor(rng()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+/* ================= Match state ================= */
+function emptyBoard(){ var b=[]; for (var r=0;r<BOARD_N;r++){ var row=[]; for (var c=0;c<BOARD_N;c++) row.push(null); b.push(row); } return b; }
+function buildBag(starterWord, rng){
+  var counts = {}; for (var L in TILE_COUNTS) counts[L] = TILE_COUNTS[L];
+  for (var i=0;i<starterWord.length;i++){ var ch = starterWord[i]; if (counts[ch] > 0) counts[ch]--; }
+  var bag = [];
+  for (var L2 in counts) for (var k=0;k<counts[L2];k++) bag.push(L2);
+  return shuffled(bag, rng);
+}
+function createMatch(opts){
+  opts = opts || {};
+  var mode = modeOf(opts.mode);
+  var rng = mulberry32((opts.seed == null ? (Date.now() % 2147483647) : opts.seed) >>> 0);
+  var starter = opts.starterWord || mode.starters[Math.floor(rng() * mode.starters.length)];
+  starter = String(starter).toUpperCase();
+  var board = emptyBoard();
+  var mid = (BOARD_N - 1) / 2, startCol = mid - Math.floor(starter.length / 2);
+  for (var i=0;i<starter.length;i++) board[mid][startCol + i] = { L: starter[i], blank:false };
+  var bag = buildBag(starter, rng);
+  var m = { mode: mode.id, target: mode.target, board: board, bag: bag,
+            racks: { you: [], keeper: [] }, scores: { you: 0, keeper: 0 },
+            turn: 'you', quiet: 0, over: false, winner: null, endReason: null,
+            starterWord: starter, nextId: 1, lastPlay: null, turns: 0 };
+  drawTiles(m, 'you', RACK_SIZE, rng); drawTiles(m, 'keeper', RACK_SIZE, rng);
+  m.rngState = rng;
+  return m;
+}
+function drawTiles(m, side, n, rng){
+  for (var i=0;i<n && m.bag.length;i++){
+    var L = m.bag.pop();
+    m.racks[side].push({ id: m.nextId++, L: L });
+  }
+}
+function rackValue(rack){ var s=0; for (var i=0;i<rack.length;i++) s += letterValue(rack[i].L); return s; }
+function otherSide(side){ return side === 'you' ? 'keeper' : 'you'; }
+
+/* ================= Placement evaluation ================= */
+function cellKey(r, c){ return r + ',' + c; }
+function evaluatePlacement(m, side, placements, dictSet){
+  if (m.over) return { ok:false, reason:'over' };
+  if (!placements || !placements.length) return { ok:false, reason:'empty' };
+  if (placements.length > RACK_SIZE) return { ok:false, reason:'too-many' };
+  var rack = m.racks[side], byId = {};
+  rack.forEach(function(t){ byId[t.id] = t; });
+  var pend = {}, seenCells = {}, i, p;
+  for (i=0;i<placements.length;i++){
+    p = placements[i];
+    if (p.r < 0 || p.r >= BOARD_N || p.c < 0 || p.c >= BOARD_N) return { ok:false, reason:'bounds' };
+    if (seenCells[cellKey(p.r, p.c)]) return { ok:false, reason:'dup-cell' };
+    seenCells[cellKey(p.r, p.c)] = 1;
+    if (m.board[p.r][p.c]) return { ok:false, reason:'occupied' };
+    var tile = byId[p.tileId];
+    if (!tile) return { ok:false, reason:'not-in-rack' };
+    if (tile.L === '_'){ if (!/^[A-Z]$/.test(p.letter || '')) return { ok:false, reason:'blank-needs-letter' }; }
+    else if (p.letter !== tile.L) return { ok:false, reason:'letter-mismatch' };
+    pend[cellKey(p.r, p.c)] = p;
+  }
+  function letterAt(r, c){
+    if (r < 0 || r >= BOARD_N || c < 0 || c >= BOARD_N) return null;
+    var pc = pend[cellKey(r, c)]; if (pc) return pc.letter;
+    var b = m.board[r][c]; return b ? b.L : null;
+  }
+  function runThrough(r, c, dr, dc){
+    var cells = [[r, c]], rr = r - dr, cc = c - dc;
+    while (letterAt(rr, cc)){ cells.unshift([rr, cc]); rr -= dr; cc -= dc; }
+    rr = r + dr; cc = c + dc;
+    while (letterAt(rr, cc)){ cells.push([rr, cc]); rr += dr; cc += dc; }
+    return cells;
+  }
+  /* direction */
+  var sameRow = placements.every(function(q){ return q.r === placements[0].r; });
+  var sameCol = placements.every(function(q){ return q.c === placements[0].c; });
+  if (placements.length > 1 && !sameRow && !sameCol) return { ok:false, reason:'not-straight' };
+  var wordsCells = [], mainCells = null;
+  if (placements.length === 1){
+    p = placements[0];
+    var hRun = runThrough(p.r, p.c, 0, 1), vRun = runThrough(p.r, p.c, 1, 0);
+    if (hRun.length < 2 && vRun.length < 2) return { ok:false, reason:'lonely' };
+    if (hRun.length >= 2){ mainCells = hRun; wordsCells.push(hRun); }
+    if (vRun.length >= 2){ if (!mainCells) mainCells = vRun; wordsCells.push(vRun); }
+  } else {
+    var dr = sameRow ? 0 : 1, dc = sameRow ? 1 : 0;
+    mainCells = runThrough(placements[0].r, placements[0].c, dr, dc);
+    var inMain = {};
+    mainCells.forEach(function(cell){ inMain[cellKey(cell[0], cell[1])] = 1; });
+    for (i=0;i<placements.length;i++) if (!inMain[cellKey(placements[i].r, placements[i].c)]) return { ok:false, reason:'gap' };
+    if (mainCells.length < 2) return { ok:false, reason:'lonely' };
+    wordsCells.push(mainCells);
+    var pdr = dc, pdc = dr;
+    placements.forEach(function(q){
+      var cross = runThrough(q.r, q.c, pdr, pdc);
+      if (cross.length >= 2) wordsCells.push(cross);
+    });
+  }
+  /* connectivity: at least one formed word must include a board tile */
+  var connected = false;
+  wordsCells.forEach(function(cells){
+    cells.forEach(function(cell){ if (m.board[cell[0]][cell[1]]) connected = true; });
+  });
+  if (!connected) return { ok:false, reason:'connect' };
+  /* validate + score */
+  var total = 0, words = [];
+  for (i=0;i<wordsCells.length;i++){
+    var cells = wordsCells[i], w = '', sum = 0, wmult = 1;
+    for (var j=0;j<cells.length;j++){
+      var r2 = cells[j][0], c2 = cells[j][1], L = letterAt(r2, c2);
+      w += L;
+      var v = 0;
+      var pc2 = pend[cellKey(r2, c2)];
+      if (pc2){
+        var tile2 = byId[pc2.tileId];
+        v = tile2.L === '_' ? 0 : letterValue(L);
+        var prem = premiumAt(r2, c2);
+        if (prem === 'd') v *= 2; else if (prem === 't') v *= 3;
+        if (prem === 'D' || prem === '*') wmult *= 2; else if (prem === 'T') wmult *= 3;
+      }
+      sum += v;
+    }
+    if (dictSet && !dictSet.has(w)) return { ok:false, reason:'word', word: w };
+    var ws = sum * wmult;
+    total += ws;
+    words.push({ word: w, score: ws, cells: cells.map(function(cell){ return [cell[0], cell[1]]; }) });
+  }
+  var bingo = placements.length === RACK_SIZE;
+  if (bingo) total += BINGO_BONUS;
+  return { ok:true, score: total, words: words, bingo: bingo };
+}
+
+/* ================= Applying turns ================= */
+function refillAndAdvance(m, side, rng){
+  drawTiles(m, side, RACK_SIZE - m.racks[side].length, rng || m.rngState || Math.random);
+  m.turn = otherSide(side);
+  m.turns++;
+}
+function applyPlay(m, side, placements, ev, rng){
+  placements.forEach(function(p){
+    var tile = null;
+    m.racks[side] = m.racks[side].filter(function(t){ if (t.id === p.tileId){ tile = t; return false; } return true; });
+    m.board[p.r][p.c] = { L: p.letter, blank: !!(tile && tile.L === '_') };
+  });
+  m.scores[side] += ev.score;
+  m.quiet = 0;
+  m.lastPlay = { by: side, words: ev.words.map(function(w){ return w.word; }), score: ev.score,
+                 cells: placements.map(function(p){ return [p.r, p.c]; }), bingo: !!ev.bingo };
+  if (m.bag.length === 0 && m.racks[side].length === 0){ finishMatch(m, 'out', side); return m.lastPlay; }
+  refillAndAdvance(m, side, rng);
+  maybeFinishTarget(m);
+  return m.lastPlay;
+}
+function applySwap(m, side, tileIds, rng){
+  rng = rng || m.rngState || Math.random;
+  var rack = m.racks[side], chosen = [], rest = [];
+  rack.forEach(function(t){ if (tileIds.indexOf(t.id) >= 0) chosen.push(t); else rest.push(t); });
+  var n = Math.min(chosen.length, m.bag.length);
+  var back = chosen.slice(0, n), kept = chosen.slice(n);
+  m.racks[side] = rest.concat(kept);
+  drawTiles(m, side, n, rng);
+  back.forEach(function(t){ m.bag.push(t.L); });
+  m.bag = shuffled(m.bag, rng);
+  m.quiet++;
+  m.lastPlay = { by: side, words: [], score: 0, cells: [], swapped: n };
+  if (m.quiet >= 4){ finishMatch(m, 'stall'); return m.lastPlay; }
+  refillAndAdvance(m, side, rng);
+  maybeFinishTarget(m);
+  return m.lastPlay;
+}
+function applyPass(m, side, rng){
+  m.quiet++;
+  m.lastPlay = { by: side, words: [], score: 0, cells: [], passed: true };
+  if (m.quiet >= 4){ finishMatch(m, 'stall'); return m.lastPlay; }
+  refillAndAdvance(m, side, rng || m.rngState || Math.random);
+  maybeFinishTarget(m);
+  return m.lastPlay;
+}
+function maybeFinishTarget(m){
+  if (m.over || !m.target) return;
+  if (m.turn === 'you' && (m.scores.you >= m.target || m.scores.keeper >= m.target)) finishMatch(m, 'target');
+}
+function finishMatch(m, reason, outSide){
+  if (m.over) return;
+  m.over = true; m.endReason = reason;
+  if (reason === 'out' && outSide){
+    var other = otherSide(outSide), transfer = rackValue(m.racks[other]);
+    m.scores[outSide] += transfer; m.scores[other] -= transfer;
+    m.endTransfer = transfer;
+  } else if (reason === 'stall' || reason === 'concede'){
+    m.scores.you -= rackValue(m.racks.you);
+    m.scores.keeper -= rackValue(m.racks.keeper);
+  }
+  m.winner = m.scores.you > m.scores.keeper ? 'you' : (m.scores.keeper > m.scores.you ? 'keeper' : 'tie');
+}
+function matchWonder(m){
+  if (!m.over) return 0;
+  return Math.floor(Math.max(0, m.scores.you) / 5) + (m.winner === 'you' ? 25 : 0);
+}
+
+/* ================= Move generation (Keeper + Hint) ================= */
+function buildDictIndex(words){
+  var byLetter = {}, set = new Set();
+  words.forEach(function(w){
+    set.add(w);
+    var seen = {};
+    for (var i=0;i<w.length;i++){ var L = w[i]; if (!seen[L]){ seen[L] = 1; (byLetter[L] = byLetter[L] || []).push(w); } }
+  });
+  return { set: set, byLetter: byLetter };
+}
+function generateMoves(m, side, dict, opts){
+  opts = opts || {};
+  var timeLimit = opts.timeLimit || 900, t0 = Date.now();
+  var rack = m.racks[side];
+  var pool = {}; /* letter -> [tileIds] */
+  rack.forEach(function(t){ (pool[t.L] = pool[t.L] || []).push(t.id); });
+  var anchors = [];
+  for (var r=0;r<BOARD_N;r++) for (var c=0;c<BOARD_N;c++) if (m.board[r][c]) anchors.push([r, c]);
+  var results = [], seenPlay = {};
+  var dirs = [[0, 1], [1, 0]];
+  outer:
+  for (var d=0; d<2; d++){
+    var dr = dirs[d][0], dc = dirs[d][1];
+    for (var a=0; a<anchors.length; a++){
+      var ar = anchors[a][0], ac = anchors[a][1], AL = m.board[ar][ac].L;
+      var list = dict.byLetter[AL] || [];
+      for (var wi=0; wi<list.length; wi++){
+        var w = list[wi];
+        if (w.length < 2 || w.length > BOARD_N) continue;
+        for (var p=0; p<w.length; p++){
+          if (w[p] !== AL) continue;
+          var sr = ar - dr * p, sc = ac - dc * p;
+          var er = sr + dr * (w.length - 1), ec = sc + dc * (w.length - 1);
+          if (sr < 0 || sc < 0 || er >= BOARD_N || ec >= BOARD_N) continue;
+          /* the run must not extend into letters beyond the word's ends */
+          var beforeR = sr - dr, beforeC = sc - dc, afterR = er + dr, afterC = ec + dc;
+          if (beforeR >= 0 && beforeC >= 0 && beforeR < BOARD_N && beforeC < BOARD_N && m.board[beforeR][beforeC]) continue;
+          if (afterR >= 0 && afterC >= 0 && afterR < BOARD_N && afterC < BOARD_N && m.board[afterR][afterC]) continue;
+          var avail = {}; for (var k in pool) avail[k] = pool[k].slice();
+          var placements = [], bad = false;
+          for (var i=0;i<w.length;i++){
+            var rr = sr + dr * i, cc = sc + dc * i, need = w[i];
+            var b = m.board[rr][cc];
+            if (b){ if (b.L !== need){ bad = true; break; } continue; }
+            var ids = avail[need];
+            if (ids && ids.length){ placements.push({ r: rr, c: cc, tileId: ids.pop(), letter: need }); }
+            else if (avail['_'] && avail['_'].length){ placements.push({ r: rr, c: cc, tileId: avail['_'].pop(), letter: need }); }
+            else { bad = true; break; }
+          }
+          if (bad || !placements.length) continue;
+          var key = d + '|' + sr + '|' + sc + '|' + w;
+          if (seenPlay[key]) continue;
+          seenPlay[key] = 1;
+          var ev = evaluatePlacement(m, side, placements, dict.set);
+          if (ev.ok){ results.push({ placements: placements, ev: ev }); if (results.length >= 600) break outer; }
+        }
+        if ((wi & 1023) === 0 && Date.now() - t0 > timeLimit) break outer;
+      }
+    }
+  }
+  results.sort(function(x, y){ return y.ev.score - x.ev.score; });
+  return results;
+}
+function keeperChoose(m, dict, rng){
+  rng = rng || m.rngState || Math.random;
+  var moves = generateMoves(m, 'keeper', dict, { timeLimit: 1200 });
+  if (moves.length){
+    var top = Math.max(1, Math.min(modeOf(m.mode).keeperTop, moves.length));
+    var idx = 0;
+    if (top > 1) idx = Math.floor(Math.pow(rng(), 2) * top);
+    return { type:'play', placements: moves[idx].placements, ev: moves[idx].ev };
+  }
+  /* no play: swap the weakest tiles */
+  var rack = m.racks.keeper.slice();
+  if (!m.bag.length) return { type:'pass' };
+  var letters = rack.map(function(t){ return t.L; });
+  var hasVowel = letters.some(function(L){ return 'AEIOU'.indexOf(L) >= 0; });
+  var hasCons = letters.some(function(L){ return 'AEIOU_'.indexOf(L) < 0; });
+  var swap = [];
+  if (!hasVowel || !hasCons) swap = rack.slice();
+  else {
+    var counts = {};
+    rack.forEach(function(t){
+      counts[t.L] = (counts[t.L] || 0) + 1;
+      if (counts[t.L] > 2 || t.L === '_') swap.push(t);
+    });
+    if (!swap.length) swap = rack.slice().sort(function(x, y){ return letterValue(y.L) - letterValue(x.L); }).slice(0, 2);
+  }
+  var n = Math.min(swap.length, m.bag.length, 7);
+  return { type:'swap', tileIds: swap.slice(0, n).map(function(t){ return t.id; }) };
+}
+function bestMoveFor(m, side, dict){
+  var moves = generateMoves(m, side, dict, { timeLimit: 1200 });
+  return moves.length ? moves[0] : null;
+}
+
+/* ================= Match save / restore ================= */
+function serializeMatch(m){
+  var cells = '';
+  for (var r=0;r<BOARD_N;r++) for (var c=0;c<BOARD_N;c++){
+    var b = m.board[r][c];
+    cells += b ? (b.blank ? b.L.toLowerCase() : b.L) : '.';
+  }
+  return { mode: m.mode, board: cells, bag: m.bag.join(''),
+           racks: { you: m.racks.you.map(function(t){ return t.L; }), keeper: m.racks.keeper.map(function(t){ return t.L; }) },
+           scores: { you: m.scores.you, keeper: m.scores.keeper }, turn: m.turn, quiet: m.quiet,
+           over: m.over, winner: m.winner, endReason: m.endReason, starterWord: m.starterWord, turns: m.turns,
+           lastPlay: m.lastPlay ? { by: m.lastPlay.by, words: m.lastPlay.words, score: m.lastPlay.score } : null };
+}
+function restoreMatch(data, rng){
+  if (!data || typeof data !== 'object' || typeof data.board !== 'string' || data.board.length !== BOARD_N * BOARD_N) return null;
+  var m = createMatch({ mode: data.mode, seed: 12345, starterWord: data.starterWord || 'STONE' });
+  var i = 0;
+  for (var r=0;r<BOARD_N;r++) for (var c=0;c<BOARD_N;c++){
+    var ch = data.board[i++];
+    m.board[r][c] = ch === '.' ? null : { L: ch.toUpperCase(), blank: ch === ch.toLowerCase() };
+  }
+  m.bag = String(data.bag || '').split('').filter(function(L){ return TILE_COUNTS[L] != null; });
+  function mkRack(arr){ return (arr || []).map(function(L){ return { id: m.nextId++, L: L }; }); }
+  m.racks.you = mkRack(data.racks && data.racks.you);
+  m.racks.keeper = mkRack(data.racks && data.racks.keeper);
+  m.scores = { you: (data.scores && data.scores.you) | 0, keeper: (data.scores && data.scores.keeper) | 0 };
+  m.turn = 'you'; /* a saved match always resumes on the player's turn */
+  m.quiet = data.quiet | 0; m.over = !!data.over; m.winner = data.winner || null; m.endReason = data.endReason || null;
+  m.turns = data.turns | 0; m.lastPlay = data.lastPlay || null;
+  m.rngState = rng || Math.random;
+  return m;
+}
+
+/* ================= Fallback dictionary (only if words.txt cannot load) ================= */
+var FALLBACK_WORDS = ('AA AB AD AE AG AH AI AL AM AN AR AS AT AW AX AY BA BE BI BO BY DA DE DO ED EF EH EL EM EN ER ES ET EX FA GO HA HE HI HO ID IF IN IS IT JO KA KI KO KY LA LI LO MA ME MI MM MO MU MY NA NE NO NU OD OE OF OH OI OK OM ON OP OR OS OW OX OY PA PE PI PO QI RE SH SI SO TA TI TO UH UM UN UP US UT WE WO XI XU YA YE YO ZA ' +
+'ACE ACT ADD AGE AGO AID AIM AIR ALE ALL ALLY ALOE ALSO ALTO AREA ARMY ARTS ASH ASIDE ASK ATE ATOM AUNT AURA AUTO AWAY AXIS BABY BACK BAKE BALD BALE BALL BAND BANK BAR BARE BARK BARN BASE BASH BASK BASS BATH BEAD BEAK BEAM BEAN BEAR BEAT BEEN BEER BEET BELL BELT BEND BENT BEST BETA BETH BIAS BIDE BIDS BIER BIG BILE BILL BIND BIRD BITE BITS BLED BLEW BLOB BLOC BLOW BLUE BLUR BOAR BOAT BODE BODY BOG BOIL BOLD BOLT BOMB BOND BONE BONG BOOK BOOM BOON BOOR BOOT BORE BORN BOSS BOTH BOUT BOWL BULB BULK BULL BUMP BUN BUND BUNK BUNT BUOY BURL BURN BURP BURR BURY BUSH BUSK BUST BUSY BUTT BUZZ BYRE BYTE CAFE CAGE CAKE CALF CALL CALM CAME CAMP CANAL CANE CANT CAPE CAR CARD CARE CARP CART CASE CASH CASK CAST CAT CAVE CEDE CELL CENT CERA CHAD CHAI CHAP CHAR CHAT CHEF CHEW CHIC CHIN CHIP CHOP CHOW CHUB CHUG CHUM CHUT CIAO CITE CITY CLAD CLAM CLAN CLAP CLAW CLAY CLEAN CLEAR CLEF CLEFT CLERK CLICK CLIFF CLIMB CLINCH CLIP CLOAK CLOCK CLOD CLOG CLOSE CLOTH CLOUD CLOUT CLOWN CLUB CLUE COACH COAL COAST COAT COAX COB COCK COCO CODA CODE COED COFF COIF COIL COIN COKE COLA COLD COLE COLT COMA COMB COME COMFY COMP CON CONE CONK COOK COOL COOP COPE COPY CORD CORE CORK CORN COST COSY COT COUCH COULD COUP COUR COVE COW COWL COZY CRAB CRAG CRAM CRANE CRAP CRAW CREW CRIB CROP CROW CRUD CRUE CRUSH CRUX CRY CUB CUE CUFF CULL CULT CUP CUR CURB CURD CURE CURL CURRY CURSE CURT CUSP CUTE CUTS CYAN CYST DAB DAD DAFT DAG DAHL DAIL DALE DAM DAME DAMP DAN DANE DANG DANK DARE DARK DARN DART DASH DATA DATE DAUB DAWN DAYS DAZE DEAD DEAF DEAL DEAN DEAR DEATH DEB DEBT DEBUT DEC DECK DECO DEED DEEM DEEP DEER DEES DEFI DEFT DEFY DEIL DEITY DELAY DELE DELF DELI DELL DELTA DEME DEMO DENS DENT DENY DEPT DERE DERM DERR DESK DESK DEVI DEW DEWY DEYS DIAL DICE DICK DICT DIED DIEL DIES DIET DIFF DIG DIKE DILL DIME DIN DINE DING DINT DIP DIRE DIRT DISH DISK DISS DITCH DITS DIVA DIVE DIVY DIXIT DIZZY DOAT DOCK DOCT DOES DOFF DOG DOGE DOGS DOIL DOIT DOLE DOLL DOLT DOME DONE DONG DONNA DONS DOOM DOOR DOPA DOPE DORK DORM DORS DOSE DOSS DOST DOTE DOTH DOTS DOTY DOUG DOUR DOUSE DOVE DOWD DOWEL DOWN DOWNY DOWS DOXY DOZE DOZEN DRAB DRAG DRAM DRANK DRAT DRAW DRAY DREAD DREAR DREG DREK DREW DRIB DRIED DRIER DRIES DRIFT DRILL DRILY DRINK DRIP DRIT DRIV DROIT DROLL DRONE DROOL DROOP DROP DROPT DROSS DROVE DROW DRUB DRUG DRUM DRUP DRUSE DRUT DRYL DRYLY DUAL DUAD DUALS DUB DUBS DUCE DUCH DUCK DUCKS DUCT DUDE DUDS DUE DUEL DUES DUET DUFF DUFFS DUG DUGS DUI DUIKER DUKE DUKES DULIA DULL DULLS DULLY DULSE DULY DUMA DUMB DUMBO DUMMY DUMP DUMPS DUN DUNCE DUNE DUNES DUNG DUNGS DUNK DUNKS DUNLIN DUNN DUNO DUNS DUNT DUO DUOS DUPE DUPED DUPER DUPES DURAL DURA DURE DURED DURES DURG DURING DURION DURION DURL DURN DURRA DURR DURRA DURS DURST DURUM DURUSK DUSK DUSKS DUSKY DUST DUSTS DUSTY DUTCH DUTY DUUM DUUMS DUVA DUVET DUYK DUYKEN DUYKS DUYK DUYKER').split(/\s+/).filter(function(w){ return w.length >= 2 && w.length <= 11; });
+
+/* ================= Save / profile / sound (device-local only) ================= */
+function newSave(){ return { contentVersion:3, meta:{ bank:0, lifetime:0, hintTokens:0, owned:{} }, setsLit:{}, learned:[], stats:{ words:0, sets:0 }, daily:{ lastKey:null, streak:0, results:{} }, taught:{}, wh:{ matches:0, wins:0, losses:0, ties:0, best:0, mode:'standard' }, whMatch:null }; }
+function loadSave(){
+  var s = newSave();
+  try {
+    var raw = null; if (typeof localStorage !== 'undefined') raw = localStorage.getItem(THEME.saveKey);
+    if (!raw) return s;
+    var d = JSON.parse(raw); if (!d || typeof d !== 'object') return s;
+    if (d.meta){ s.meta.bank = d.meta.bank|0; s.meta.lifetime = d.meta.lifetime|0; s.meta.hintTokens = d.meta.hintTokens|0; if (d.meta.owned && typeof d.meta.owned === 'object') s.meta.owned = d.meta.owned; }
+    if (d.setsLit && typeof d.setsLit === 'object') s.setsLit = d.setsLit;
+    if (Array.isArray(d.learned)) s.learned = d.learned.filter(function(w){ return typeof w === 'string'; }).slice(0, 500);
+    if (d.stats){ s.stats.words = d.stats.words|0; s.stats.sets = d.stats.sets|0; }
+    if (d.daily){ s.daily.lastKey = d.daily.lastKey || null; s.daily.streak = d.daily.streak|0; if (d.daily.results && typeof d.daily.results === 'object') s.daily.results = d.daily.results; }
+    if (d.taught && typeof d.taught === 'object') s.taught = d.taught;
+    if (d.wh && typeof d.wh === 'object'){ s.wh.matches = d.wh.matches|0; s.wh.wins = d.wh.wins|0; s.wh.losses = d.wh.losses|0; s.wh.ties = d.wh.ties|0; s.wh.best = d.wh.best|0; if (typeof d.wh.mode === 'string' && MODES[d.wh.mode]) s.wh.mode = d.wh.mode; }
+    if (d.whMatch && typeof d.whMatch === 'object') s.whMatch = d.whMatch;
+    return s;
+  } catch(e){ return s; }
+}
+function persistSave(save){ try { if (typeof localStorage !== 'undefined') localStorage.setItem(THEME.saveKey, JSON.stringify(save)); } catch(e){} }
+function awardWonder(save, pts){ save.meta.bank += pts; save.meta.lifetime += pts; }
+function tryHintEconomy(save){
+  if (save.meta.hintTokens > 0){ save.meta.hintTokens--; return { ok:true, token:true, cost:0 }; }
+  if (save.meta.bank < HINT_COST) return { ok:false, reason:'funds', shortfall: HINT_COST - save.meta.bank };
+  save.meta.bank -= HINT_COST;
+  return { ok:true, token:false, cost:HINT_COST };
+}
+var SOUND_KEY = THEME.saveKey.replace('-save-', '-sound-');
+function loadSound(){
+  var s = { sfx:true, music:0 };
+  try {
+    var raw = null; if (typeof localStorage !== 'undefined') raw = localStorage.getItem(SOUND_KEY);
+    if (!raw) return s;
+    var d = JSON.parse(raw);
+    if (d && typeof d === 'object'){ if (typeof d.sfx === 'boolean') s.sfx = d.sfx; if (typeof d.music === 'number') s.music = d.music|0; }
+  } catch(e){}
+  return s;
+}
+function storeSound(s){ try { if (typeof localStorage !== 'undefined') localStorage.setItem(SOUND_KEY, JSON.stringify(s)); } catch(e){} }
+function isUnlocked(){
+  try {
+    var raw = localStorage.getItem(THEME.saveKey + ':unlock-v1');
+    if (!raw) return false;
+    var rec = JSON.parse(raw);
+    return !!(rec && rec.state === 'unlocked');
+  } catch(e){ return false; }
+}
+
+if (typeof module !== 'undefined' && module.exports){
+  module.exports = { THEME:THEME, BOARD_N:BOARD_N, PREMIUM_ROWS:PREMIUM_ROWS, premiumAt:premiumAt,
+    LETTER_VALUES:LETTER_VALUES, letterValue:letterValue, TILE_COUNTS:TILE_COUNTS, RACK_SIZE:RACK_SIZE, BINGO_BONUS:BINGO_BONUS, HINT_COST:HINT_COST,
+    MODES:MODES, modeOf:modeOf, PACK_LINKS:PACK_LINKS, BOOST_PACKS:BOOST_PACKS, smallestPackFor:smallestPackFor,
+    mulberry32:mulberry32, seedFromString:seedFromString, shuffled:shuffled,
+    createMatch:createMatch, evaluatePlacement:evaluatePlacement, applyPlay:applyPlay, applySwap:applySwap, applyPass:applyPass,
+    finishMatch:finishMatch, matchWonder:matchWonder, rackValue:rackValue,
+    buildDictIndex:buildDictIndex, generateMoves:generateMoves, keeperChoose:keeperChoose, bestMoveFor:bestMoveFor,
+    serializeMatch:serializeMatch, restoreMatch:restoreMatch, FALLBACK_WORDS:FALLBACK_WORDS,
+    newSave:newSave, loadSave:loadSave, persistSave:persistSave, awardWonder:awardWonder, tryHintEconomy:tryHintEconomy,
+    loadSound:loadSound, storeSound:storeSound, SOUND_KEY:SOUND_KEY, isUnlocked:isUnlocked };
+}
+// ==LOGIC END==
+</script>
+<script>
+/* ================= Word Hollow — UI wiring (DOM layer) ================= */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+var boardEl = $('board'), rackEl = $('rack'), msgEl = $('msg'), keeperLineEl = $('keeperLine'),
+    previewEl = $('previewLine'), goalEl = $('goalLine'), circleEl = $('stoneCircle'),
+    playBtn = $('playBtn'), swapBtn = $('swapBtn'), teachEl = $('teachToast');
+
+var save = loadSave();
+var sound = loadSound();
+var match = null;
+var dict = null, dictReady = false, dictFallback = false;
+var pending = [];           /* [{tileId, r, c, letter}] */
+var selectedTile = null;    /* rack tile id */
+var swapMode = false, swapPicks = [];
+var keeperCells = [];       /* cells the Keeper just played, for the glow */
+var hintCells = [];
+var started = false, keeperBusy = false, ended = false;
+var pendingBlank = null;    /* {tileId, r, c} awaiting a letter choice */
+
+/* ---------- dictionary: lazy-fetch words.txt, fallback to the built-in list ---------- */
+function setDict(words, fallback){
+  dict = buildDictIndex(words); dictReady = true; dictFallback = !!fallback;
+  if (started && match && !match.over) setMsg('Word list ready — ' + words.length.toLocaleString() + ' words. Your turn.');
+  renderPreview();
+}
+var dictFetch = (typeof fetch === 'function') ? fetch('words.txt') : Promise.reject(new Error('no fetch'));
+  dictFetch.then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+  .then(function(txt){
+    var words = txt.split(/\r?\n/).map(function(w){ return w.trim().toUpperCase(); }).filter(function(w){ return /^[A-Z]{2,11}$/.test(w); });
+    if (words.length < 1000) throw new Error('list too small');
+    setDict(words, false);
+  })
+  .catch(function(){ setDict(FALLBACK_WORDS.slice(), true); });
+
+/* ---------- tiny sounds (WebAudio blips; honours the Sound panel) ---------- */
+var AC = null;
+function blip(freq, dur, type, gain){
+  if (!sound.sfx) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + (dur || 0.09));
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + (dur || 0.09));
+  } catch(e){}
+}
+function sfx(name){
+  if (name === 'place') blip(520, 0.07, 'triangle', 0.07);
+  else if (name === 'pick') blip(700, 0.05, 'sine', 0.05);
+  else if (name === 'play'){ blip(523, 0.1, 'triangle', 0.08); setTimeout(function(){ blip(784, 0.14, 'triangle', 0.08); }, 80); }
+  else if (name === 'bad') blip(160, 0.16, 'sawtooth', 0.05);
+  else if (name === 'keeper'){ blip(392, 0.1, 'sine', 0.06); setTimeout(function(){ blip(330, 0.13, 'sine', 0.06); }, 90); }
+  else if (name === 'win'){ [523, 659, 784, 1047].forEach(function(f, i){ setTimeout(function(){ blip(f, 0.16, 'triangle', 0.08); }, i * 110); }); }
+}
+
+/* ---------- one-shot teaching prompts ---------- */
+var teachTimer = null;
+function teach(key, text){
+  if (save.taught[key] || !started) return;
+  teachEl.textContent = text; teachEl.hidden = false;
+  clearTimeout(teachTimer);
+  teachTimer = setTimeout(function(){ teachEl.hidden = true; }, 5200);
+}
+function dismissTeach(key){
+  if (!save.taught[key]){ save.taught[key] = true; persistSave(save); }
+  if (teachEl && !teachEl.hidden) teachEl.hidden = true;
+}
+
+/* ---------- match lifecycle ---------- */
+function ensureMatch(){
+  if (match) return match;
+  var restored = save.whMatch ? restoreMatch(save.whMatch, Math.random) : null;
+  if (restored && !restored.over){ match = restored; }
+  else { match = createMatch({ mode: save.wh.mode || 'standard' }); }
+  document.body.classList.toggle('mode-deep', match.mode === 'deep');
+  document.body.classList.toggle('mode-night', match.mode === 'night');
+  return match;
+}
+function persistAll(){
+  if (match && !match.over) save.whMatch = serializeMatch(match);
+  persistSave(save);
+}
+function startNewMatch(mode){
+  match = createMatch({ mode: mode || save.wh.mode || 'standard' });
+  save.wh.mode = match.mode;
+  pending = []; selectedTile = null; swapMode = false; swapPicks = []; keeperCells = []; hintCells = []; ended = false;
+  document.body.classList.toggle('mode-deep', match.mode === 'deep');
+  document.body.classList.toggle('mode-night', match.mode === 'night');
+  persistAll(); renderAll();
+}
+
+/* ---------- rendering ---------- */
+var cellEls = [];
+(function buildCells(){
+  for (var r = 0; r < BOARD_N; r++) for (var c = 0; c < BOARD_N; c++){
+    (function(r, c){
+      var d = document.createElement('div');
+      d.className = 'cell'; d.setAttribute('role', 'gridcell');
+      var prem = premiumAt(r, c);
+      if (prem){ d.classList.add(prem === '*' ? 'p-star' : 'p-' + prem.toLowerCase() + (prem === 'D' || prem === 'T' ? 'w' : 'l'));
+        if (prem === 'd') d.classList.add('p-dl'); if (prem === 't') d.classList.add('p-tl');
+        if (prem === 'D') d.classList.add('p-dw'); if (prem === 'T') d.classList.add('p-tw');
+        var lab = document.createElement('span'); lab.className = 'pl';
+        lab.textContent = prem === '*' ? '★' : prem; d.appendChild(lab);
+      }
+      d.addEventListener('click', function(){ onCellTap(r, c); });
+      boardEl.appendChild(d); cellEls.push(d);
+    })(r, c);
+  }
+})();
+function cellEl(r, c){ return cellEls[r * BOARD_N + c]; }
+function pendingAt(r, c){ for (var i = 0; i < pending.length; i++) if (pending[i].r === r && pending[i].c === c) return pending[i]; return null; }
+function tileFaceHTML(L, blank){
+  return '<span class="L">' + L + '</span><span class="V">' + (blank ? 0 : letterValue(L)) + '</span>';
+}
+function renderBoard(){
+  if (!match) return;
+  var keeperSet = {}; keeperCells.forEach(function(cell){ keeperSet[cell[0] + ',' + cell[1]] = 1; });
+  var hintSet = {}; hintCells.forEach(function(cell){ hintSet[cell[0] + ',' + cell[1]] = 1; });
+  for (var r = 0; r < BOARD_N; r++) for (var c = 0; c < BOARD_N; c++){
+    var el = cellEl(r, c), b = match.board[r][c], p = pendingAt(r, c);
+    el.classList.toggle('keeper-new', !!keeperSet[r + ',' + c]);
+    el.classList.toggle('hint-hl', !!hintSet[r + ',' + c]);
+    var old = el.querySelector('.tileface'); if (old) old.remove();
+    el.classList.remove('pending');
+    var face = null;
+    if (p){ face = { L: p.letter, blank: p.blank }; el.classList.add('pending'); }
+    else if (b){ face = { L: b.L, blank: b.blank }; }
+    if (face){
+      var f = document.createElement('div');
+      f.className = 'tileface' + (face.blank ? ' blankface' : '');
+      f.innerHTML = tileFaceHTML(face.L, face.blank);
+      el.appendChild(f);
+    }
+  }
+}
+function renderRack(){
+  rackEl.innerHTML = '';
+  if (!match) return;
+  var usedIds = {}; pending.forEach(function(p){ usedIds[p.tileId] = 1; });
+  match.racks.you.forEach(function(t){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rtile' + (t.L === '_' ? ' blanktile' : '') +
+      (selectedTile === t.id ? ' sel' : '') + (usedIds[t.id] ? ' used' : '') +
+      (swapPicks.indexOf(t.id) >= 0 ? ' swap-pick' : '');
+    b.innerHTML = '<span class="L">' + (t.L === '_' ? '?' : t.L) + '</span><span class="V">' + letterValue(t.L) + '</span>';
+    b.setAttribute('aria-label', t.L === '_' ? 'Blank tile' : 'Tile ' + t.L + ', ' + letterValue(t.L) + ' points');
+    b.addEventListener('click', function(){ onRackTap(t.id); });
+    rackEl.appendChild(b);
+  });
+}
+function renderHud(){
+  if (!match) return;
+  $('scoreYou').textContent = match.scores.you;
+  $('scoreKeeper').textContent = match.scores.keeper;
+  $('bagCount').textContent = match.bag.length;
+  $('bank').textContent = save.meta.bank;
+  $('statYou').classList.toggle('lead', match.scores.you > match.scores.keeper);
+  $('statKeeper').classList.toggle('lead', match.scores.keeper > match.scores.you);
+  var mode = modeOf(match.mode);
+  goalEl.textContent = match.target
+    ? mode.name + ' — first to ' + match.target + ' takes the match.'
+    : mode.name + ' — outscore the Hollow Keeper, one word at a time.';
+  var lit = Math.min(12, Math.floor(Math.max(0, match.scores.you) / 50));
+  circleEl.innerHTML = '';
+  for (var i = 0; i < 12; i++){
+    var s = document.createElement('div');
+    s.className = 'stone' + (i < lit ? ' lit' : '');
+    circleEl.appendChild(s);
+  }
+  playBtn.disabled = keeperBusy || match.over;
+  swapBtn.textContent = swapMode ? '✔ Trade them' : '🔁 Swap';
+  swapBtn.classList.toggle('armed', swapMode);
+}
+function setMsg(text, err){
+  msgEl.textContent = text || '';
+  msgEl.classList.toggle('err', !!err);
+}
+function reasonText(ev){
+  if (!ev) return '';
+  switch (ev.reason){
+    case 'word': return '“' + ev.word + '” isn’t in the word list — try another word.';
+    case 'not-straight': return 'Your tiles must land in one straight line.';
+    case 'gap': return 'No gaps — the word has to run unbroken.';
+    case 'connect': return 'Your word must connect with letters already on the board.';
+    case 'lonely': return 'A word needs at least two letters.';
+    case 'occupied': return 'That square is taken.';
+    case 'empty': return 'Set some tiles down first.';
+    default: return 'That play doesn’t work — try again.';
+  }
+}
+function renderPreview(){
+  previewEl.textContent = '';
+  if (!match || !pending.length || match.over) return;
+  var ev = evaluatePlacement(match, 'you', pending, dictReady ? dict.set : null);
+  if (ev.ok){
+    previewEl.textContent = '✓ ' + ev.words.map(function(w){ return w.word; }).join(' + ') + ' — ' + ev.score + ' points' + (ev.bingo ? ' (BINGO +50 included!)' : '');
+  } else if (ev.reason === 'word' && dictReady){
+    previewEl.textContent = '“' + ev.word + '” isn’t in the word list.';
+  } else if (ev.reason === 'connect' || ev.reason === 'gap' || ev.reason === 'not-straight' || ev.reason === 'lonely'){
+    previewEl.textContent = reasonText(ev);
+  }
+}
+function renderAll(){ renderBoard(); renderRack(); renderHud(); renderPreview(); }
+
+/* ---------- interactions ---------- */
+function rackTile(id){ if (!match) return null; for (var i = 0; i < match.racks.you.length; i++) if (match.racks.you[i].id === id) return match.racks.you[i]; return null; }
+function onRackTap(id){
+  if (!started || keeperBusy || !match || match.over) return;
+  if (swapMode){
+    var ix = swapPicks.indexOf(id);
+    if (ix >= 0) swapPicks.splice(ix, 1); else swapPicks.push(id);
+    sfx('pick'); renderRack(); return;
+  }
+  if (pending.some(function(p){ return p.tileId === id; })) return;
+  selectedTile = (selectedTile === id) ? null : id;
+  sfx('pick'); renderRack();
+}
+function onCellTap(r, c){
+  if (!started || keeperBusy || !match || match.over || match.turn !== 'you') return;
+  var p = pendingAt(r, c);
+  if (p){
+    pending = pending.filter(function(q){ return q !== p; });
+    sfx('pick'); renderAll(); return;
+  }
+  if (match.board[r][c]) return;
+  if (selectedTile == null){
+    teach('place', 'Tap one of your letter tiles below, then tap a square beside a letter already on the board.');
+    return;
+  }
+  var t = rackTile(selectedTile); if (!t) return;
+  if (t.L === '_'){ pendingBlank = { tileId: t.id, r: r, c: c }; openLetterPicker(); return; }
+  pending.push({ tileId: t.id, r: r, c: c, letter: t.L, blank: false });
+  selectedTile = null;
+  dismissTeach('place'); sfx('place');
+  teach('playbtn', 'When your word is ready, tap ▶ Play word.');
+  renderAll();
+}
+/* blank-tile letter picker */
+var letterGridBuilt = false;
+function openLetterPicker(){
+  if (!letterGridBuilt){
+    letterGridBuilt = true;
+    var grid = $('letterGrid');
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function(L){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = L;
+      b.addEventListener('click', function(){
+        if (pendingBlank){
+          pending.push({ tileId: pendingBlank.tileId, r: pendingBlank.r, c: pendingBlank.c, letter: L, blank: true });
+          pendingBlank = null; selectedTile = null;
+          dismissTeach('place'); sfx('place');
+          teach('playbtn', 'When your word is ready, tap ▶ Play word.');
+        }
+        $('letterPicker').hidden = true; renderAll();
+      });
+      grid.appendChild(b);
+    });
+  }
+  $('letterPicker').hidden = false;
+}
+$('letterCancel').addEventListener('click', function(){ pendingBlank = null; $('letterPicker').hidden = true; });
+
+function clearPending(){ pending = []; selectedTile = null; renderAll(); }
+$('recallBtn').addEventListener('click', function(){
+  if (keeperBusy) return;
+  if (swapMode){ swapMode = false; swapPicks = []; renderAll(); return; }
+  clearPending(); setMsg('');
+});
+$('shuffleBtn').addEventListener('click', function(){
+  if (!match || keeperBusy) return;
+  match.racks.you = shuffled(match.racks.you, Math.random);
+  sfx('pick'); renderRack();
+});
+swapBtn.addEventListener('click', function(){
+  if (!started || keeperBusy || !match || match.over || match.turn !== 'you') return;
+  if (!swapMode){
+    clearPendingSilent(); swapMode = true; swapPicks = [];
+    setMsg('Tap the tiles you want to trade, then tap ✔ Trade them. No tiles picked = pass.');
+    renderAll(); return;
+  }
+  var picks = swapPicks.slice();
+  swapMode = false; swapPicks = [];
+  if (picks.length){ applySwap(match, 'you', picks); setMsg('You traded ' + picks.length + ' tile' + (picks.length > 1 ? 's' : '') + '.'); }
+  else { applyPass(match, 'you'); setMsg('You pass this turn.'); }
+  persistAll(); renderAll();
+  afterYourTurn();
+});
+function clearPendingSilent(){ pending = []; selectedTile = null; }
+playBtn.addEventListener('click', function(){
+  if (!started || keeperBusy || !match || match.over || match.turn !== 'you') return;
+  if (swapMode){ swapMode = false; swapPicks = []; renderAll(); return; }
+  if (!dictReady){ setMsg('The word list is still loading — one moment…'); return; }
+  var ev = evaluatePlacement(match, 'you', pending, dict.set);
+  if (!ev.ok){
+    sfx('bad'); setMsg(reasonText(ev), true);
+    pending.forEach(function(p){ var el = cellEl(p.r, p.c); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); });
+    return;
+  }
+  var played = pending.slice(); pending = []; selectedTile = null; hintCells = [];
+  applyPlay(match, 'you', played, ev);
+  dismissTeach('playbtn'); sfx('play');
+  save.stats.words += ev.words.length;
+  setMsg('✓ ' + ev.words.map(function(w){ return w.word; }).join(' + ') + ' — ' + ev.score + ' points!' + (ev.bingo ? ' BINGO!' : ''));
+  persistAll(); renderAll();
+  afterYourTurn();
+});
+$('hintBtn').addEventListener('click', function(){
+  if (!started || keeperBusy || !match || match.over || match.turn !== 'you') return;
+  if (!dictReady){ setMsg('The word list is still loading — one moment…'); return; }
+  var mv = bestMoveFor(match, 'you', dict);
+  if (!mv){ setMsg('No play found for those tiles — a swap might help.'); return; }
+  var pay = tryHintEconomy(save);
+  if (!pay.ok){
+    var pack = smallestPackFor(pay.shortfall);
+    setMsg('A hint costs 15 Wonder (or a hint token) — you need ' + pay.shortfall + ' more. The smallest pack that covers it is ' + pack.amount + ' Wonder for $' + pack.price + '.', true);
+    openPanel('boostPanel'); return;
+  }
+  pending = mv.placements.map(function(p){
+    var t = rackTile(p.tileId);
+    return { tileId: p.tileId, r: p.r, c: p.c, letter: p.letter, blank: !!(t && t.L === '_') };
+  });
+  selectedTile = null;
+  hintCells = pending.map(function(p){ return [p.r, p.c]; });
+  setMsg('💡 Hint (' + (pay.token ? 'token' : '15 Wonder') + '): ' + mv.ev.words.map(function(w){ return w.word; }).join(' + ') + ' for ' + mv.ev.score + ' — tap ▶ Play word, or ↩ Recall to choose your own.');
+  persistSave(save); sfx('pick'); renderAll();
+});
+
+/* ---------- the Keeper's turn + match end ---------- */
+function afterYourTurn(){
+  renderAll();
+  if (match.over){ endFlow(); return; }
+  if (match.turn !== 'keeper') return;
+  keeperBusy = true; renderHud();
+  keeperLineEl.textContent = '🪨 The Hollow Keeper is thinking…';
+  setTimeout(function(){
+    if (!dictReady){ keeperLineEl.textContent = '🪨 The Keeper waits for the word list…'; keeperBusy = false; renderHud(); return; }
+    var mv = keeperChoose(match, dict, match.rngState || Math.random);
+    keeperCells = [];
+    if (mv.type === 'play'){
+      applyPlay(match, 'keeper', mv.placements, mv.ev);
+      keeperCells = mv.placements.map(function(p){ return [p.r, p.c]; });
+      keeperLineEl.textContent = '🪨 Keeper plays ' + mv.ev.words.map(function(w){ return w.word; }).join(' + ') +
+        ' for ' + mv.ev.score + '.' + (mv.ev.bingo ? ' BINGO!' : '');
+    } else if (mv.type === 'swap'){
+      applySwap(match, 'keeper', mv.tileIds);
+      keeperLineEl.textContent = '🪨 The Keeper swaps ' + (match.lastPlay ? match.lastPlay.swapped || 0 : 0) + ' tiles.';
+    } else {
+      applyPass(match, 'keeper');
+      keeperLineEl.textContent = '🪨 The Keeper has no play and passes.';
+    }
+    sfx('keeper');
+    keeperBusy = false;
+    persistAll(); renderAll();
+    if (match.over){ endFlow(); return; }
+    setMsg('Your turn.');
+  }, 850);
+}
+function endFlow(){
+  if (ended || !match || !match.over) return;
+  ended = true;
+  var won = matchWonder(match);
+  if (won > 0) awardWonder(save, won);
+  save.wh.matches++;
+  if (match.winner === 'you') save.wh.wins++; else if (match.winner === 'keeper') save.wh.losses++; else save.wh.ties++;
+  save.wh.best = Math.max(save.wh.best, Math.max(0, match.scores.you));
+  save.whMatch = null;
+  persistSave(save);
+  renderAll();
+  sfx(match.winner === 'you' ? 'win' : 'keeper');
+  var title = match.winner === 'you' ? '🏆 You win the Hollow!' : match.winner === 'keeper' ? '🪨 The Keeper takes this one' : '🤝 A tie in the Hollow';
+  var why = match.endReason === 'out' ? 'The tiles ran out — final scores are settled.'
+    : match.endReason === 'target' ? 'The target score was reached.'
+    : match.endReason === 'concede' ? 'You ended the match early — scores stand as they were.'
+    : 'Too many quiet turns in a row — the match settles here.';
+  var card = $('overlayCard');
+  card.innerHTML = '<h2>' + title + '</h2>' +
+    '<p style="font-size:19px"><b>You ' + match.scores.you + ' — ' + match.scores.keeper + ' Keeper</b></p>' +
+    '<p>' + why + '</p>' +
+    '<p>You banked <b>' + won + ' Wonder</b> for this match. Your bank: <b>' + save.meta.bank + '</b> — it never resets.</p>' +
+    '<button type="button" class="btn primary" id="ovNew">▶ New match</button>' +
+    '<button type="button" class="btn" id="ovMode">🌙 Change match mode</button>';
+  $('overlay').hidden = false;
+  $('ovNew').addEventListener('click', function(){ $('overlay').hidden = true; startNewMatch(match.mode); setMsg('New match — your turn.'); });
+  $('ovMode').addEventListener('click', function(){ $('overlay').hidden = true; openPanel('modePanel'); });
+}
+
+/* ---------- panels ---------- */
+var PANELS = ['helpPanel', 'boostPanel', 'modePanel', 'sharePanel', 'soundPanel'];
+function openPanel(id){
+  PANELS.forEach(function(p){ $(p).hidden = (p !== id); });
+  if (id === 'boostPanel') renderBoost();
+  if (id === 'modePanel') renderModes();
+}
+function closePanels(){ PANELS.forEach(function(p){ $(p).hidden = true; }); }
+function togglePanel(id){ if ($(id).hidden) openPanel(id); else closePanels(); }
+$('helpBtn').addEventListener('click', function(){ togglePanel('helpPanel'); });
+$('helpClose').addEventListener('click', closePanels);
+$('boostBtn').addEventListener('click', function(){ togglePanel('boostPanel'); });
+$('boostClose').addEventListener('click', closePanels);
+$('modeBtn').addEventListener('click', function(){ togglePanel('modePanel'); });
+$('modeClose').addEventListener('click', closePanels);
+$('shareBtn').addEventListener('click', function(){ togglePanel('sharePanel'); });
+$('shareClose').addEventListener('click', closePanels);
+$('soundBtn').addEventListener('click', function(){ $('sfxToggle').checked = !!sound.sfx; togglePanel('soundPanel'); });
+$('soundClose').addEventListener('click', closePanels);
+$('sfxToggle').addEventListener('change', function(){ sound.sfx = this.checked; storeSound(sound); if (this.checked) sfx('pick'); });
+
+function renderBoost(){
+  $('boostBank').textContent = save.meta.bank;
+  var box = $('boostItems'); box.innerHTML = '';
+  BOOST_PACKS.forEach(function(pack){
+    var row = document.createElement('div'); row.className = 'pack-row';
+    var left = document.createElement('div');
+    left.innerHTML = '<div class="pn">' + THEME.currency + ' +' + pack.amount + (pack.tag ? ' · ' + pack.tag : '') + '</div>' +
+      '<div class="pd">Top up your bank — spends on hints, same as earned ' + THEME.currency + '.</div>';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = 'Buy — $' + pack.price;
+    b.setAttribute('data-boost-pack', String(pack.amount));
+    b.addEventListener('click', function(){ window.location.href = PACK_LINKS[pack.amount]; });
+    row.appendChild(left); row.appendChild(b); box.appendChild(row);
+  });
+}
+var MODE_DESCS = {
+  standard: 'The friendly Keeper — picks from among its best plays. Free.',
+  deep: '🌲 The Deep Hollow — the Keeper barely holds back. Full Game.',
+  night: '🌙 Night Words — race to 150, Keeper at full strength. Full Game.'
+};
+function renderModes(){
+  var box = $('modeList'); box.innerHTML = '';
+  Object.keys(MODES).forEach(function(id){
+    var mode = MODES[id], locked = (id !== 'standard' && !isUnlocked());
+    var row = document.createElement('div'); row.className = 'mode-row';
+    var left = document.createElement('div');
+    left.innerHTML = '<div class="mn">' + mode.name + '</div><div class="md">' + MODE_DESCS[id] + '</div>';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn';
+    if (locked){
+      b.textContent = '🔒 In the Store';
+      b.addEventListener('click', function(){ closePanels(); var sb = document.querySelector('.sg-storebtn'); if (sb) sb.click(); });
+    } else if (match && match.mode === id){
+      b.textContent = 'Playing ✓'; b.disabled = true;
+    } else {
+      b.textContent = 'Play this mode';
+      b.addEventListener('click', function(){
+        closePanels(); startNewMatch(id);
+        setMsg(mode.name + ' — fresh match. Your turn.');
+      });
+    }
+    row.appendChild(left); row.appendChild(b); box.appendChild(row);
+  });
+  if (match && !match.over){
+    var erow = document.createElement('div'); erow.className = 'mode-row';
+    var eleft = document.createElement('div');
+    eleft.innerHTML = '<div class="mn">🏳 End this match</div><div class="md">Settle now — you bank Wonder for the points you have scored.</div>';
+    var eb = document.createElement('button');
+    eb.type = 'button'; eb.className = 'btn'; eb.textContent = 'End match';
+    eb.addEventListener('click', function(){ closePanels(); finishMatch(match, 'concede'); persistAll(); renderAll(); endFlow(); });
+    erow.appendChild(eleft); erow.appendChild(eb); box.appendChild(erow);
+  }
+}
+
+/* ---------- share ---------- */
+var SHARE_URL = 'https://www.sglifeinsurance.com/wordhollow/';
+$('shareGameBtn').addEventListener('click', function(){
+  var data = { title: 'Word Hollow', text: 'Play Word Hollow — a Scrabble-style word duel against the Hollow Keeper. Free to play:', url: SHARE_URL };
+  if (navigator.share){ navigator.share(data).catch(function(){}); }
+  else if (navigator.clipboard){ navigator.clipboard.writeText(data.text + ' ' + SHARE_URL).then(function(){ setMsg('Link copied — send it to a friend!'); closePanels(); }); }
+});
+$('shareCopyBtn').addEventListener('click', function(){
+  if (navigator.clipboard) navigator.clipboard.writeText(SHARE_URL).then(function(){ setMsg('Link copied!'); closePanels(); });
+});
+
+/* ---------- start gate + init ---------- */
+$('startBtn').addEventListener('click', function(){
+  started = true;
+  $('startGate').hidden = true;
+  ensureMatch(); renderAll();
+  if (!dictReady) keeperLineEl.textContent = 'Loading the word list…';
+  else if (save.whMatch) setMsg('Welcome back — your match is right where you left it.');
+  if (match.turn === 'keeper' && !match.over){ match.turn = 'you'; }
+  teach('place', 'Tap one of your letter tiles below, then tap a square beside a letter already on the board.');
+  sfx('pick');
+});
+window.addEventListener('pagehide', function(){ if (match && started) persistAll(); });
+ensureMatch();
+renderAll();
+})();
+</script>
+<!-- PLAYCHROME -->
+<script>
+
+(function(){
+  'use strict';
+  window.__pcHold = false;
+  var MOVED = [["hintBtn", "Hint"], ["dailyBtn", "Daily Set"], ["gardenBtn", "Word Garden"], ["boostBtn", "Wonder Packs"], ["shareBtn", "Share"], ["soundBtn", "Sound"], ["helpBtn", "How to Play"], ["profileChip", "Profile"]];
+  var menuOpen = false;
+  var pauseBtn = document.createElement('button');
+  pauseBtn.type = 'button'; pauseBtn.id = 'pcPauseBtn'; pauseBtn.textContent = '\u23F8';
+  pauseBtn.setAttribute('aria-label','Pause and options');
+  document.body.appendChild(pauseBtn);
+  var menu = document.createElement('div');
+  menu.id = 'pcMenu'; menu.hidden = true; menu.setAttribute('role','dialog'); menu.setAttribute('aria-label','Paused \u2014 options');
+  var card = document.createElement('div'); card.className = 'pc-menu-card';
+  var h = document.createElement('h2'); h.textContent = '\u23F8 Paused'; card.appendChild(h);
+  var resume = document.createElement('button');
+  resume.type = 'button'; resume.id = 'pcResume'; resume.className = 'pc-menu-btn pc-resume';
+  resume.textContent = '\u25B6 Resume / Close'; card.appendChild(resume);
+  MOVED.forEach(function(pair){
+    var orig = document.getElementById(pair[0]);
+    if (!orig) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'pc-menu-btn'; b.setAttribute('data-pc-proxy', pair[0]);
+    b.textContent = (orig.textContent || '').trim() || pair[1];
+    b.addEventListener('click', function(){
+      closeMenu();
+      var o = document.getElementById(pair[0]);
+      if (o) o.click();
+      refreshHold();
+    });
+    card.appendChild(b);
+  });
+  var storeB = document.createElement('button');
+  storeB.type = 'button'; storeB.className = 'pc-menu-btn'; storeB.id = 'pcStoreProxy';
+  storeB.textContent = '\uD83D\uDED2 Store';
+  storeB.addEventListener('click', function(){
+    closeMenu();
+    var sb = document.querySelector('.sg-storebtn');
+    if (sb) sb.click();
+    refreshHold();
+  });
+  card.appendChild(storeB);
+  menu.appendChild(card);
+  document.body.appendChild(menu);
+  
+  function anyPanelOpen(){
+    var els = document.querySelectorAll('.panel:not([hidden]), #quickHelp:not([hidden]), #howtoPop:not([hidden])');
+    return els.length > 0;
+  }
+  function refreshHold(){
+    window.__pcHold = !!(menuOpen || anyPanelOpen());
+  }
+  function openMenu(){
+    menuOpen = true; menu.hidden = false; refreshHold();
+    
+  }
+  function closeMenu(){
+    menuOpen = false; menu.hidden = true; refreshHold();
+    
+  }
+  pauseBtn.addEventListener('click', function(){ if (menuOpen) closeMenu(); else openMenu(); });
+  resume.addEventListener('click', function(){ closeMenu();  });
+  menu.addEventListener('pointerdown', function(ev){ if (ev.target === menu) closeMenu(); });
+  setInterval(refreshHold, 250);
+  
+  var gate = document.getElementById('startGate');
+  function syncPlaying(){
+    var playing = !!(gate && gate.hidden);
+    document.body.classList.toggle('pc-playing', playing);
+  }
+  if (gate && window.MutationObserver) new MutationObserver(syncPlaying).observe(gate, {attributes:true, attributeFilter:['hidden','style','class']});
+  setInterval(syncPlaying, 300); syncPlaying();
+
+  window.__pcOpenMenu = openMenu; window.__pcCloseMenu = closeMenu;
+})();
+
+</script>
+</body>
+</html>
