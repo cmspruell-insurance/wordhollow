@@ -326,6 +326,8 @@ body.mode-night #rack{background-image:var(--paper-noise), linear-gradient(165de
       <button type="button" class="btn" id="soundBtn">🔊 Sound</button>
       <button type="button" class="btn" id="bloomBtn">🌸 Bloom Shelf</button>
       <button type="button" class="btn" id="decodeBtn">🔐 Decode-a-Quote</button>
+      <button type="button" class="btn" id="pathBtn">🗺️ Daily Path</button>
+      <button type="button" class="btn" id="seatBtn">🪑 Seat Everyone</button>
     </div>
 
     <p class="pitch">A turn-based word duel in the Hollow. Build words on the big board, cross the Keeper's words, light the stones — your Wonder never resets.</p>
@@ -416,6 +418,34 @@ body.mode-night #rack{background-image:var(--paper-noise), linear-gradient(165de
     <div id="dqReveal" hidden></div>
     <p style="margin-top:10px;font-size:13.5px;color:var(--muted);">Your notebook saves on this device only, under this week — a new week starts a fresh page.</p>
     <button type="button" class="btn" id="decodeClose" style="margin-top:12px;">Back to Game</button>
+  </div>
+
+  <div class="panel" id="pathPanel" hidden>
+    <h3>🗺️ Draft-a-Room — Daily Path</h3>
+    <p>Draft your path through today's rooms. At each stage, pick 1 of 3 rooms — your choice changes which quote fragments you meet next. No score, no timer: just the path you chose.</p>
+    <p id="pathStage" style="font-weight:700;"></p>
+    <div id="pathCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0;"></div>
+    <div id="pathFragment" style="padding:12px;border:1px solid rgba(125,95,73,.3);border-radius:12px;background:rgba(217,148,30,.10);min-height:24px;"></div>
+    <p id="pathMsg" aria-live="polite" style="font-weight:700;margin:8px 0;"></p>
+    <h4 style="margin-top:16px;">📓 Path Journal — paths you know</h4>
+    <p style="font-size:13.5px;color:var(--muted);">Your journal remembers explored rooms across days, even if you miss a day.</p>
+    <div id="pathJournal" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;"></div>
+    <button type="button" class="btn" id="pathRestart" style="margin-top:8px;">↻ Restart today's path</button>
+    <button type="button" class="btn" id="pathClose" style="margin-top:12px;">Back to Game</button>
+  </div>
+
+  <div class="panel" id="seatPanel" hidden>
+    <h3>🪑 Seat Everyone — no timer, no fail</h3>
+    <p>Seat each tile where it will be happiest. <b>◎</b> wants a vowel neighbour (A E I O U next door). <b>▢</b> wants an edge seat (first or last). Tap a tile, then tap a seat. Rearrange as much as you like — finish only when <i>you</i> are satisfied.</p>
+    <div id="seatTiles" style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;"></div>
+    <p style="font-weight:700;margin:8px 0 4px;">Seats</p>
+    <div id="seatRow" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:8px 0;"></div>
+    <p id="seatMsg" aria-live="polite" style="font-weight:700;margin:8px 0;"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <button type="button" class="btn primary" id="seatDone">✓ I'm satisfied</button>
+      <button type="button" class="btn" id="seatReset">Clear seats</button>
+    </div>
+    <button type="button" class="btn" id="seatClose" style="margin-top:12px;">Back to Game</button>
   </div>
 </div>
 
@@ -3176,6 +3206,61 @@ body.pc-playing .playbar .btn.big{min-height:48px;font-size:16.5px;padding:10px 
   var gate0=document.getElementById('startGate');
   if(gate0 && gate0.hidden && walkArmWanted() && !instrOff()) wStart();
 }catch(e){} })();
+</script>
+<style id="path-seat-style">
+.path-card{text-align:left;padding:16px;border-radius:12px;border:2px solid rgba(125,95,73,.35);background:#fffaf0;color:inherit;font:inherit;cursor:pointer}
+.path-card b{display:block;font-size:17px;margin-bottom:4px}.path-card small{color:var(--muted)}
+.path-known{padding:8px 12px;border-radius:999px;border:1px solid rgba(125,95,73,.3);background:rgba(63,158,77,.12);font-size:13.5px;font-weight:700}
+.path-new{opacity:.65}
+.seat-tile{padding:12px;border-radius:12px;border:2px solid rgba(125,95,73,.35);background:#fffaf0;font:inherit;font-weight:800;cursor:pointer;min-width:64px}
+.seat-tile.sel{outline:3px solid var(--accent)} .seat-tile.seated{opacity:.35}
+.seat-slot{min-height:64px;padding:8px;border-radius:12px;border:2px dashed rgba(125,95,73,.4);background:rgba(255,250,240,.6);font:inherit;font-weight:800;cursor:pointer}
+.seat-slot.filled{border-style:solid;background:#fdf1da}.seat-slot small{display:block;font-weight:600;font-size:11px}
+</style>
+<script id="path-seat-script">
+(function(){'use strict';
+var PATH_KEY='wordhollow.paths.v1';
+var ROOMS=[
+ {id:'Library',icon:'📚',frag:['Knowledge is','the quiet key','that opens doors']},
+ {id:'Garden',icon:'🌿',frag:['Hope springs','where patience','tends the soil']},
+ {id:'Tower',icon:'🗼',frag:['Fortune favors','those who climb','to see further']},
+ {id:'Kitchen',icon:'🍵',frag:['Well done is','warmer than','well said alone']},
+ {id:'Observatory',icon:'🔭',frag:['Time reveals','what hurrying','would have missed']},
+ {id:'Cellar',icon:'🕯️',frag:['Actions speak','in the dark','louder than words']},
+ {id:'Bridge',icon:'🌉',frag:['The pen can','cross farther','than the sword']},
+ {id:'Orchard',icon:'🍎',frag:['I think, so','I gather, taste','and think again']},
+ {id:'Archive',icon:'🗄️',frag:['Every ending','is filed beside','a new beginning']}];
+function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function load(){try{var r=JSON.parse(localStorage.getItem(PATH_KEY)||'null');if(r&&typeof r==='object')return{explored:r.explored||{},runs:r.runs||{}}}catch(e){}return{explored:{},runs:{}}}
+function saveJ(j){try{localStorage.setItem(PATH_KEY,JSON.stringify(j))}catch(e){}}
+var journal=load(), stage=0, todaysRun=(journal.runs[todayKey()]||{choices:[]});
+function offers(){var seed=hash('wordhollow.path:'+todayKey()+':'+stage);var pool=ROOMS.slice();var out=[];for(var k=0;k<3;k++){out.push(pool.splice((seed+k*3)%pool.length,1)[0])}return out}
+function renderPath(){
+ var st=document.getElementById('pathStage'),cards=document.getElementById('pathCards'),frag=document.getElementById('pathFragment'),jr=document.getElementById('pathJournal'),msg=document.getElementById('pathMsg');if(!cards)return;
+ var choices=todaysRun.choices||[];
+ stage=choices.length;
+ if(stage>=3){st.textContent='Today\u2019s path complete — 3 rooms drafted.';cards.innerHTML='';frag.innerHTML='<b>Today\u2019s fragments, in your order:</b><br>'+choices.map(function(c,i){return (i+1)+'. '+c.room+': \u201C'+c.fragment+'\u201D'}).join('<br>');msg.textContent='Path saved to your journal.'}
+ else{st.textContent='Stage '+(stage+1)+' of 3 — choose a room:';frag.innerHTML=choices.length?('<b>Last fragment:</b> \u201C'+choices[choices.length-1].fragment+'\u201D — choose next room to change what comes next.'):'Pick your first room to reveal its fragment.';cards.innerHTML='';offers().forEach(function(room){var b=document.createElement('button');b.type='button';b.className='path-card';b.innerHTML='<b>'+room.icon+' '+room.id+'</b><small>Fragment '+(stage+1)+' via the '+room.id+'</small>';b.addEventListener('click',function(){var fragment=room.frag[stage];var j=load();j.explored[room.id]={count:((j.explored[room.id]||{}).count||0)+1,last:todayKey()};var run=j.runs[todayKey()]||{choices:[]};run.choices.push({room:room.id,fragment:fragment,stage:stage});j.runs[todayKey()]=run;journal=j;todaysRun=run;saveJ(j);renderPath()});cards.appendChild(b)})}
+ jr.innerHTML='';ROOMS.forEach(function(r){var e=journal.explored[r.id];var s=document.createElement('span');s.className='path-known '+(e?'':'path-new');s.textContent=r.icon+' '+r.id+(e?(' · known ×'+e.count+' · last '+e.last):' · not yet explored');jr.appendChild(s)});
+}
+function toggle(id,btnId){var b=document.getElementById(btnId),p=document.getElementById(id);if(!b||!p)return;b.addEventListener('click',function(){var open=p.hidden;document.querySelectorAll('.panel').forEach(function(el){el.hidden=true});p.hidden=!open;if(open){if(id==='pathPanel')renderPath();setTimeout(function(){p.scrollIntoView({behavior:'smooth',block:'start'})},60)}})}
+toggle('pathPanel','pathBtn');toggle('seatPanel','seatBtn');
+var pc=document.getElementById('pathClose');if(pc)pc.addEventListener('click',function(){document.getElementById('pathPanel').hidden=true});
+var pr=document.getElementById('pathRestart');if(pr)pr.addEventListener('click',function(){var j=load();delete j.runs[todayKey()];journal=j;todaysRun={choices:[]};saveJ(j);renderPath();var m=document.getElementById('pathMsg');if(m)m.textContent='Today\u2019s path cleared — journal of known rooms kept.'});
+/* Seat Everyone */
+var TILES=[{t:'B',pref:'vowel',label:'◎ vowel neighbour'},{t:'E',pref:'edge',label:'▢ edge'},{t:'A',pref:'vowel',label:'◎ vowel neighbour'},{t:'S',pref:'edge',label:'▢ edge'},{t:'T',pref:'vowel',label:'◎ vowel neighbour'},{t:'R',pref:'none',label:'anywhere'}];
+var seats=[null,null,null,null,null,null],selected=null;
+function isVowel(x){return 'AEIOU'.indexOf(x)>=0}
+function satisfied(i){var tile=seats[i];if(!tile)return false;if(tile.pref==='edge')return i===0||i===seats.length-1;if(tile.pref==='vowel'){var l=seats[i-1],r=seats[i+1];return !!((l&&isVowel(l.t))||(r&&isVowel(r.t)))}return true}
+function renderSeat(){var tw=document.getElementById('seatTiles'),rw=document.getElementById('seatRow');if(!tw)return;tw.innerHTML='';TILES.forEach(function(tile,idx){var used=seats.indexOf(tile)>=0;var b=document.createElement('button');b.type='button';b.className='seat-tile'+(selected===idx?' sel':'')+(used?' seated':'');b.textContent=tile.t+' '+tile.label;b.disabled=used;b.addEventListener('click',function(){selected=idx;renderSeat()});tw.appendChild(b)});rw.innerHTML='';seats.forEach(function(tile,i){var b=document.createElement('button');b.type='button';b.className='seat-slot'+(tile?' filled':'');b.innerHTML=tile?(tile.t+'<small>'+tile.label+(satisfied(i)?' · ✓ happy':' · not yet')+'</small>'):('Seat '+(i+1)+'<small>'+(i===0||i===seats.length-1?'edge':'middle')+'</small>');b.addEventListener('click',function(){if(tile){seats[i]=null;renderSeat();return}if(selected===null){document.getElementById('seatMsg').textContent='Tap a tile first, then a seat.';return}seats[i]=TILES[selected];selected=null;renderSeat()});rw.appendChild(b)});var placed=seats.filter(Boolean).length,happy=seats.filter(function(_,i){return seats[i]&&satisfied(i)}).length;document.getElementById('seatMsg').textContent=placed?placed+' seated · '+happy+' happy — rearrange freely, there is no fail.':'Tap a tile, then a seat.'}
+var sc=document.getElementById('seatClose');if(sc)sc.addEventListener('click',function(){document.getElementById('seatPanel').hidden=true});
+var sr=document.getElementById('seatReset');if(sr)sr.addEventListener('click',function(){seats=[null,null,null,null,null,null];selected=null;renderSeat()});
+var sd=document.getElementById('seatDone');if(sd)sd.addEventListener('click',function(){var placed=seats.filter(Boolean).length,happy=seats.filter(function(_,i){return seats[i]&&satisfied(i)}).length;document.getElementById('seatMsg').textContent=placed===TILES.length?('You\u2019re satisfied — done! '+happy+' of '+TILES.length+' tiles have their preference. No timer, no fail.'):'Seat all '+TILES.length+' tiles first ('+placed+' placed), then finish when you are satisfied.'});
+renderPath();renderSeat();
+window.__wordPaths={key:PATH_KEY,rooms:ROOMS,offers:offers,journal:function(){return load()},render:renderPath};
+window.__seatEveryone={tiles:TILES,seats:function(){return seats},satisfied:satisfied,render:renderSeat};
+})();
 </script>
 </body>
 </html>
