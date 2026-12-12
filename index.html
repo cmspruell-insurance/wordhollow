@@ -3961,6 +3961,82 @@ window.__dec10Sharpen={state:function(){ return store; }, week:weekKey, cipherHa
 </script>
 <!-- /DEC10 wordhollow -->
 
+<!-- DEC12 wordhollow: Mend the Torn Quote (additive, presentation only; hooked to the game's EXISTING weekly Decode-a-Quote completion — __wordDecode.state().solved, the same state dqSubmit sets when the whole line is right. On completion, once per week, the revealed quote's letters start as loose false-letter threads and visibly re-weave into clean type while thread strands pull away. Quote content, notebook, scoring and streaks untouched; this module's only key records which week already wove.) -->
+<style>
+#dqReveal.dec12-reweaving{position:relative}
+#dqReveal .dq-quote .d12-let{display:inline-block;transition:transform 1.5s cubic-bezier(.2,.8,.3,1),opacity 1.5s ease}
+#dqReveal.dec12-loose .dq-quote .d12-let{opacity:.55}
+#dqReveal .d12-thread{position:absolute;height:2px;border-radius:2px;background:repeating-linear-gradient(90deg,#b3543f 0 6px,#d98a70 6px 12px);opacity:.85;pointer-events:none;transition:transform 1.6s ease,opacity 1.6s ease}
+#dqReveal.dec12-settled .d12-thread{transform:translateX(46px) translateY(-14px) rotate(4deg);opacity:0}
+#dec12ReweaveNote{max-width:560px;margin:8px auto 0;font-size:14px;font-style:italic;text-align:center;opacity:.9}
+@media(prefers-reduced-motion:reduce){#dqReveal .dq-quote .d12-let,#dqReveal .d12-thread{transition:none}}
+</style>
+<script>
+(function(){
+try{
+var KEY='wordhollow.dec12.reweave.v1';
+var MARKER='wordhollow-mend-the-torn-quote';
+var reveal=document.getElementById('dqReveal'); if(!reveal) return;
+var store={};
+try{ var raw=JSON.parse(localStorage.getItem(KEY)||'null'); if(raw&&typeof raw==='object') store=raw; }catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){} }
+function weekKey(){ try{ if(window.__wordDecode&&__wordDecode.week) return String(__wordDecode.week); }catch(e){} return ''; }
+function solved(){ try{ if(window.__wordDecode&&__wordDecode.state) return !!__wordDecode.state().solved; }catch(e){} return false; }
+var note=document.createElement('div'); note.id='dec12ReweaveNote'; note.hidden=true;
+note.textContent='🧵 The loose threads pull away — the torn quote is mended, woven back into clean type.';
+if(reveal.parentNode) reveal.parentNode.insertBefore(note, reveal.nextSibling);
+var playing=false, woven=false;
+function play(){
+  if(playing) return;
+  var wk=weekKey(); if(!wk||store.wovenWeek===wk) return;
+  var quoteEl=reveal.querySelector('.dq-quote'); if(!quoteEl) return;
+  var reduce=false; try{ reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  store.wovenWeek=wk; save(); woven=true;
+  if(reduce) return;
+  playing=true;
+  var original=quoteEl.textContent;
+  quoteEl.innerHTML='';
+  var spans=[];
+  original.split('').forEach(function(ch,i){
+    var s=document.createElement('span'); s.className='d12-let';
+    s.textContent=(ch===' ')?'\u00A0':ch;
+    var dx=Math.round(Math.sin(i*1.7)*7), dy=Math.round(Math.cos(i*2.3)*6), rot=Math.round(Math.sin(i*3.1)*16);
+    s.style.transform='translate('+dx+'px,'+dy+'px) rotate('+rot+'deg)';
+    s.style.transitionDelay=Math.min(i*28,900)+'ms';
+    quoteEl.appendChild(s); spans.push(s);
+  });
+  reveal.classList.add('dec12-reweaving','dec12-loose');
+  var threads=[];
+  for(var t=0;t<5;t++){
+    var th=document.createElement('span'); th.className='d12-thread';
+    th.style.left=(6+t*18)+'%'; th.style.top=(18+t*15)+'%'; th.style.width=(46+t*9)+'px';
+    th.style.transitionDelay=(t*140)+'ms';
+    reveal.appendChild(th); threads.push(th);
+  }
+  note.hidden=false;
+  void reveal.offsetWidth;
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    reveal.classList.remove('dec12-loose'); reveal.classList.add('dec12-settled');
+    spans.forEach(function(s){ s.style.transform=''; });
+  }); });
+  setTimeout(function(){
+    reveal.classList.remove('dec12-reweaving','dec12-settled');
+    threads.forEach(function(th){ th.remove(); });
+    quoteEl.textContent=original;
+    note.hidden=true;
+    playing=false;
+  },2900);
+}
+function check(){ if(solved()&&!reveal.hidden) play(); }
+new MutationObserver(check).observe(reveal,{childList:true,attributes:true,attributeFilter:['hidden']});
+setInterval(check,700);
+check();
+window.__dec12Reweave={marker:MARKER, state:function(){ return store; }, week:weekKey, play:play, woven:function(){ return woven||store.wovenWeek===weekKey(); }};
+}catch(e){ if(window.console) console.warn('wordhollow dec12 module off:',e); }
+})();
+</script>
+<!-- /DEC12 wordhollow -->
+
 </body>
 
 </html>
