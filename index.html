@@ -5512,6 +5512,60 @@ render();
 </script>
 <!-- /JAN1 wordhollow #18 -->
 <div style="height:58vh"></div>
+
+<!-- JAN2 wordhollow #18 -->
+<section class="d02" id="jan2-wordhollow-18">
+<style>
+.d02{border:2px solid #C62828;border-radius:16px;padding:16px;margin:22px auto;max-width:560px;background:#fff;color:#212121;font-family:inherit}
+.d02 h3{margin:0 0 6px;font-size:1.12rem;color:#C62828}
+.d02 p{margin:4px 0;line-height:1.45}
+.d02 .status{font-weight:700;margin-top:10px;min-height:1.3em}
+.d02 button{font-size:1rem;padding:12px 14px;border-radius:12px;border:2px solid #C62828;background:#fff;color:#212121;cursor:pointer;min-height:48px}
+.d02 button.done{background:#C62828;color:#fff}
+.d02 button:active{transform:scale(.97)}
+.d02 input[type=text],.d02 textarea,.d02 select{font-size:1rem;padding:11px;border-radius:10px;border:2px solid #9E9E9E;width:100%;box-sizing:border-box;margin:4px 0;min-height:48px}
+.d02 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.d02 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.d02 .grid .cell{min-height:56px;font-size:1.2rem}
+.d02 .card{border:2px dashed #C62828;border-radius:12px;padding:12px;margin:10px 0;background:#FFEBEE}
+.d02 .big{font-size:1.3rem;text-align:center;padding:8px}
+.d02 .scene{font-size:1.6rem;text-align:center;padding:10px;letter-spacing:.1em}
+.d02 .bar{height:12px;background:#FFCDD2;border-radius:6px;overflow:hidden;margin:8px 0}
+.d02 .bar i{display:block;height:100%;background:linear-gradient(90deg,#FFD54F,#FF8F00);width:0%}
+.d02 .flip{transform:rotate(180deg);border:1px dashed #9E9E9E;border-radius:12px;padding:10px;margin:10px 0}
+.d02 ul.lst{list-style:none;padding:0;margin:8px 0}
+.d02 ul.lst li{border:1px solid #E0E0E0;border-radius:10px;padding:8px 10px;margin:6px 0}
+.d02 .holdbar{height:10px;background:#FFCDD2;border-radius:6px;overflow:hidden;margin:8px 0}
+.d02 .holdbar i{display:block;height:100%;background:#C62828;width:0%}
+body.fm-on section.d02{display:none!important}
+</style>
+<h3>🤝 Face-to-Face Quote Table</h3>
+<p>A separate two-player mode on one phone: flipped letter trays at both ends, both players build toward the same quote from opposite sides and meet in the middle. The Daily Set and its streak are untouched.</p><div class="flip"><p><strong>Far end</strong> builds: M E E T</p><div class="row far"></div></div><p class="mid big">“ · · · in the · · · · · · ”</p><div><p><strong>Near end</strong> builds: M I D D L E</p><div class="row near"></div></div>
+<p class="status" role="status"></p>
+</section>
+<script>
+(function(){
+var root=document.getElementById('jan2-wordhollow-18');
+if(!root) return;
+var KEY='jan2.wordhollow.18.v1';
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY))||{}; }catch(e){ return {}; } }
+function save(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
+function say(t){ root.querySelector('.status').textContent=t; }
+
+var d=load(); if(!d.a) d.a=0; if(!d.b) d.b=0;
+var A=['M','E','E','T'], B=['M','I','D','D','L','E'];
+function row(sel, word, prog){ var r=root.querySelector(sel); r.innerHTML=''; word.forEach(function(L,i){ var b=document.createElement('button'); b.type='button'; b.textContent= i<prog? '✓' : L; if(i<prog) b.className='done'; b.addEventListener('click', function(){ if(i===prog){ if(sel==='.far') d.a++; else d.b++; save(d); render(); } else if(i>prog) say('Build in order — the next letter is '+(sel==='.far'?A[d.a]:B[d.b])+'.'); }); r.appendChild(b); }); }
+function render(){
+ row('.far', A, d.a); row('.near', B, d.b);
+ root.querySelector('.mid').textContent='“'+A.slice(0,d.a).join(' ')+' · · · in the · · · '+B.slice(0,d.b).join(' ')+'”';
+ if(d.a>=4&&d.b>=6) say('“MEET in the MIDDLE” 🤝 — built from both ends of one phone. Daily Set and streak untouched.');
+ else say('Far end: '+d.a+'/4 · Near end: '+d.b+'/6 — building toward each other.');
+}
+render();
+
+})();
+</script>
+<!-- /JAN2 wordhollow #18 -->
 </body>
 
 </html>
